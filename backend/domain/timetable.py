@@ -12,14 +12,9 @@ when one is available.
 from __future__ import annotations
 
 import json
-from datetime import datetime, date
+from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Optional
-
-try:
-    from zoneinfo import ZoneInfo  # Python 3.9+
-except ImportError:
-    from backports.zoneinfo import ZoneInfo  # type: ignore[no-reuse-import]
+from zoneinfo import ZoneInfo
 
 from .models import Leg, LegStatus
 
@@ -31,12 +26,6 @@ def _load_stations() -> dict[str, dict]:
     with open(_FIXTURES / "stations.json", encoding="utf-8") as f:
         data = json.load(f)
     return {s["crs"]: s for s in data["stations"]}
-
-
-def _load_services() -> list[dict]:
-    with open(_FIXTURES / "services.json", encoding="utf-8") as f:
-        data = json.load(f)
-    return data["services"]
 
 
 def _resolve_time(time_str: str, operating_day: str, timezone_name: str) -> datetime:
@@ -61,7 +50,13 @@ def find_legs(
     Returns an empty list when no service matches.
     """
     stations = _load_stations()
-    services = _load_services()
+    with open(_FIXTURES / "services.json", encoding="utf-8") as f:
+        root = json.load(f)
+    for stamp in (earliest_departure_at, latest_departure_at):
+        if stamp.utcoffset() is None:
+            raise ValueError("Expected timezone-aware search window")
+    if latest_departure_at < earliest_departure_at:
+        raise ValueError("Reversed window")
 
     if origin_crs not in stations:
         raise ValueError(f"Unknown origin CRS: {origin_crs!r}")
@@ -70,13 +65,8 @@ def find_legs(
 
     legs: list[Leg] = []
 
-    for svc in services:
-        operating_day: str = _load_services.__module__  # placeholder; replaced below
-        # Re-load operating_day from the fixture root.
-        with open(_FIXTURES / "services.json", encoding="utf-8") as f:
-            root = json.load(f)
+    for svc in root["services"]:
         operating_day = root["operating_day"]
-
         calling_points = svc["calling_points"]
         crs_list = [cp["crs"] for cp in calling_points]
 
@@ -96,15 +86,36 @@ def find_legs(
 
         dep_sched = _resolve_time(origin_cp["scheduled_departure"], operating_day, origin_tz)
 
-        if not (earliest_departure_at <= dep_sched <= latest_departure_at):
-            continue
-
         arr_time_str = dest_cp["scheduled_arrival"] or dest_cp["scheduled_departure"]
         if arr_time_str is None:
             continue
 
         arr_sched = _resolve_time(arr_time_str, operating_day, dest_tz)
 
+        # A decreasing clock on a single-zone synthetic service crosses midnight.
+        if origin_tz == dest_tz:
+            offset = 0
+            previous = ""
+            for cp in calling_points:
+                for key in ("scheduled_arrival", "scheduled_departure"):
+                    clock = cp[key]
+                    if clock is None:
+                        continue
+                    if clock < previous:
+                        offset += 1
+                    previous = clock
+                    if cp is origin_cp and key == "scheduled_departure":
+                        dep_sched += timedelta(days=offset)
+                    if cp is dest_cp and (
+                        key == "scheduled_arrival" or not cp["scheduled_arrival"]
+                    ):
+                        arr_sched += timedelta(days=offset)
+                if cp is dest_cp:
+                    break
+        if not earliest_departure_at <= dep_sched <= latest_departure_at:
+            continue
+        if arr_sched <= dep_sched:
+            raise ValueError("Invalid timetable chronology")
         leg_id = f"leg_{svc['train_uid']}_{origin_crs}_{destination_crs}"
 
         legs.append(
