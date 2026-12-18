@@ -168,6 +168,9 @@ class _Session:
         search.finish(
             [checked.get((t.leg.train_uid, t.leg.service_date), t) for t in options], result
         )
+        for option in result.requires_verification:
+            # Selection alone does not establish whether a network attempt was made.
+            option["shortlisted"] = (option["train"], option["origin_date"]) in checked
         return result
 
     def run(self, feed: Bulletin | None = None) -> Assessment:
@@ -217,7 +220,10 @@ class _Session:
                 {"available": False},
                 {"available": False},
                 Recovery("NOT_ASSESSED"),
-                {"timetable_resolved": False},
+                {
+                    "timetable_resolved": False,
+                    "timetable_unavailable": any(table is None for table in self.tables.values()),
+                },
                 [message],
                 self.warnings,
                 {},
