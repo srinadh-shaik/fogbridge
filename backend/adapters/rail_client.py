@@ -7,6 +7,7 @@ from collections import deque
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import date, datetime, time, timedelta
+from io import BytesIO
 from threading import Lock
 from time import monotonic
 from urllib.parse import urlencode
@@ -16,24 +17,53 @@ from backend.adapters.railradar import HaltEstimate, read_halt
 from backend.domain.models import Leg, LegStatus
 
 IST = ZoneInfo("Asia/Kolkata")
+_EXCEPTIONS_PATH = "/v1/trains/exceptions?type=all"
+_DEFAULT_LIMIT = 2_000_000
+_EXCEPTIONS_LIMIT = 10_000_000
+_READ_CHUNK = 64 * 1024
 
 
 class RailError(Exception):
     """Sanitized failure for the caller. Never includes response bytes or credentials."""
 
 
-def _request(path: str, key: str) -> tuple[int, bytes, str | None]:
+def _response_limit(path: str) -> int:
+    return _EXCEPTIONS_LIMIT if path == _EXCEPTIONS_PATH else _DEFAULT_LIMIT
+
+
+def _read_body(response: http.client.HTTPResponse, limit: int) -> bytes | RailError:
+    """Defer body errors until the client has recorded the provider quota."""
+    header = response.getheader("Content-Length")
+    declared = None
+    if header is not None:
+        digits = header.strip(" \t")
+        if not re.fullmatch(r"[0-9]{1,20}", digits):
+            return RailError("Invalid Content-Length")
+        declared = int(digits)
+        if declared > limit:
+            return RailError("Response too large")
+
+    # Probe one byte past the limit to distinguish an exact fit from overflow.
+    body = BytesIO()
+    while chunk := response.read(min(_READ_CHUNK, limit + 1 - body.tell())):
+        if body.tell() + len(chunk) > limit:
+            return RailError("Response too large")
+        body.write(chunk)
+    if declared is not None and body.tell() != declared:
+        return RailError("Response length mismatch")
+    return body.getvalue()
+
+
+def _request(path: str, key: str) -> tuple[int, bytes | RailError, str | None]:
     conn = http.client.HTTPSConnection("api.railradar.in", timeout=8)
     try:
         conn.request(
             "GET", path, headers={"Authorization": "Bearer " + key, "Accept": "application/json"}
         )
-        response = conn.getresponse()
-        return (
-            response.status,
-            response.read(2_000_001),
-            response.getheader("X-RateLimit-Remaining-Month"),
-        )
+        with conn.getresponse() as response:
+            remaining = response.getheader("X-RateLimit-Remaining-Month")
+            body = _read_body(response, _response_limit(path)) if response.status == 200 else b""
+            return response.status, body, remaining
     finally:
         conn.close()
 
@@ -100,7 +130,7 @@ class RailClient:
         *,
         budget: int = 10,
         clock: Callable[[], float] = monotonic,
-        request: Callable[[str, str], tuple[int, bytes, str | None]] = _request,
+        request: Callable[[str, str], tuple[int, bytes | RailError, str | None]] = _request,
     ) -> None:
         if not key or not key.isascii() or not key.isprintable() or any(x.isspace() for x in key):
             raise ValueError("Invalid API key format")
@@ -140,7 +170,9 @@ class RailClient:
                 self._blocked_until = now + 60
             if status != 200:
                 raise RailError(f"RailRadar HTTP {status}")
-            if len(body) > 2_000_000:
+            if isinstance(body, RailError):
+                raise body
+            if len(body) > _response_limit(path):
                 raise RailError("Response too large")
             try:
                 doc = json.loads(body)
@@ -225,3 +257,7 @@ class RailClient:
         except (KeyError, TypeError, ValueError, OverflowError):
             raise RailError("Incomplete timetable. Verify with provider.") from None
         return sorted(legs, key=lambda leg: leg.departure_scheduled_at)
+
+    def exceptions(self) -> dict:
+        """Reuse one active exceptions feed per minute per client."""
+        return self._get(_EXCEPTIONS_PATH, 60)
