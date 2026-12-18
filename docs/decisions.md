@@ -2,7 +2,10 @@
 
 Team **white_walkers** · AWS Winter Hacks 2026
 
-Decisions are recorded in the order they were made. Each entry states the question, the choice, the reason, and the consequences the team accepted.
+Decisions are recorded in chronological order. For the assessment MVP, read ADR-001
+(HTTP API), ADR-005 (domain boundary) and ADR-006 (AWS SAM) together. The
+[assessment contract](api-contract.md) and [deployment design](architecture.md)
+are proposals pending workstream review.
 
 ---
 
@@ -37,7 +40,8 @@ HTTP API (v2).
 ## ADR-002 · Infrastructure as code: AWS CDK (TypeScript)
 
 **Date:** 2026-01-15  
-**Status:** Accepted  
+**Status:** Superseded by ADR-006. The original decision and consequences below are historical.
+
 **Owners:** Rudra (infra)
 
 ### Question
@@ -65,6 +69,10 @@ AWS CDK with TypeScript.
 ---
 
 ## ADR-003 · Storage: DynamoDB single-table design
+
+**Scope note (2026-12-18)** — This record concerns deferred journey persistence.
+The assessment MVP has no journey table. ADR-006 supersedes the original CDK tooling
+references if this storage design is revisited.
 
 **Date:** 2026-01-15  
 **Status:** Accepted  
@@ -94,6 +102,9 @@ DynamoDB with a single-table design. On-demand (pay-per-request) billing.
 ---
 
 ## ADR-004 · Synthetic timetable data for development
+
+**Scope note (2026-12-18)** — These conventions apply to the original fixture loader.
+The assessment engine has independent in-memory scenarios and separate live run resolution.
 
 **Date:** 2026-01-15  
 **Status:** Accepted  
@@ -149,4 +160,49 @@ Where does AWS SDK code live, and how do we keep the domain testable?
 
 ---
 
-*Last updated: 2026-01-15 · white_walkers*
+## ADR-006 · AWS SAM for serverless infrastructure
+
+**Recorded** 2026-12-18
+
+**Status** Confirmed infrastructure selection. Supersedes ADR-002 and retains ADR-001.
+The HTTP contract and topology still require review. No deployment is claimed.
+
+**Owner** Rudra (infrastructure)
+
+### Question
+
+How should the team describe, package and test a small Python service behind API Gateway HTTP API?
+
+### Decision
+
+Use AWS Serverless Application Model (SAM) for future infrastructure in `infra/`.
+Describe the HTTP API, Lambda integration, configuration and permissions in a declarative
+template. Keep the native Python 3.12 handler at the adapter boundary and use HTTP API
+payload format 2.0. The domain stays independent of AWS.
+
+### Reasoning
+
+- The proposed two routes can share a single function. SAM can express this directly
+  without maintaining a separate TypeScript infrastructure application during the hackathon.
+- The existing Python application service can run behind the handler with its current
+  input and result objects. No web framework is required.
+- Offline Python tests remain the first check. Once a template exists, the
+  [SAM CLI local tools](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-local.html)
+  can exercise individual events with `sam local invoke` and HTTP requests with
+  `sam local start-api` using simulation or fakes.
+
+### Consequences and trade-offs
+
+- SAM gives up CDK's typed constructs and general-purpose composition. Large sets
+  of repeated resources may need more explicit template structure. Review template
+  changes, build contents and permissions together.
+- Local emulation cannot establish deployed routing, throttling, IAM or latency.
+  Validate those separately in an authorized sandbox. Keep environment-specific
+  values and secrets out of version control.
+- Future shared quota storage, additional functions or event integrations can
+  use SAM and CloudFormation resources. Revisit tooling in a new ADR if composition
+  becomes a maintenance burden. This decision introduces no resource or deployment.
+
+---
+
+*Last updated 2026-12-18 · white_walkers*

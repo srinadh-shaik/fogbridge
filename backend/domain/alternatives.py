@@ -10,14 +10,13 @@ are stubs to be replaced with a real algorithm.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from .models import (
     Alternative,
     AlternativeTradeOffs,
     Confidence,
     Journey,
-    Leg,
     UncertaintyEnvelope,
 )
 from .timetable import find_legs
@@ -35,7 +34,7 @@ def find_alternatives(
 
     Returns an empty list when no alternatives exist.
     """
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     earliest = now
     latest = now + timedelta(hours=search_window_hours)
 

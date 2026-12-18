@@ -11,50 +11,48 @@ at construction time. Three timestamp roles are enforced:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
-from enum import Enum
-from typing import Optional
-
+from enum import StrEnum
 
 # ── Enumerations ──────────────────────────────────────────────────────────────
 
 
-class JourneyStatus(str, Enum):
+class JourneyStatus(StrEnum):
     ON_TIME = "on_time"
     DELAYED = "delayed"
     DISRUPTED = "disrupted"
     COMPLETED = "completed"
 
 
-class LegStatus(str, Enum):
+class LegStatus(StrEnum):
     ON_TIME = "on_time"
     DELAYED = "delayed"
     CANCELLED = "cancelled"
     UNKNOWN = "unknown"
 
 
-class RiskLevel(str, Enum):
+class RiskLevel(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
     CRITICAL = "critical"
 
 
-class Confidence(str, Enum):
+class Confidence(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
 
 
-class EventType(str, Enum):
+class EventType(StrEnum):
     DEPARTURE = "departure"
     ARRIVAL = "arrival"
     CANCELLATION = "cancellation"
     PLATFORM_CHANGE = "platform_change"
 
 
-class ObservationSource(str, Enum):
+class ObservationSource(StrEnum):
     MANUAL = "manual"
     SENSOR = "sensor"
     OPERATOR_FEED = "operator_feed"
@@ -108,8 +106,8 @@ class Leg:
     arrival_scheduled_at: datetime
     departure_estimated_at: datetime
     arrival_estimated_at: datetime
-    platform: Optional[str]
-    delay: Optional[DelayEstimate]
+    platform: str | None
+    delay: DelayEstimate | None
     status: LegStatus
 
     def __post_init__(self) -> None:
@@ -125,7 +123,7 @@ class Leg:
 @dataclass
 class Journey:
     journey_id: str
-    passenger_ref: Optional[str]
+    passenger_ref: str | None
     origin_crs: str
     destination_crs: str
     legs: list[Leg]
@@ -146,10 +144,10 @@ class Observation:
     leg_id: str
     event_type: EventType
     station_crs: str
-    actual_time: datetime    # timezone-aware; what actually happened
-    observed_at: datetime    # timezone-aware; when it was recorded
+    actual_time: datetime  # timezone-aware; what actually happened
+    observed_at: datetime  # timezone-aware; when it was recorded
     source: ObservationSource
-    reporter_token: Optional[str] = None
+    reporter_token: str | None = None
 
     def __post_init__(self) -> None:
         _assert_aware(self.actual_time, "actual_time")
@@ -183,6 +181,4 @@ class Alternative:
 def _assert_aware(dt: datetime, field_name: str) -> None:
     """Raise ValueError if *dt* is naive (no tzinfo)."""
     if dt.tzinfo is None or dt.tzinfo.utcoffset(dt) is None:
-        raise ValueError(
-            f"Field '{field_name}' must be a timezone-aware datetime, got: {dt!r}"
-        )
+        raise ValueError(f"Field '{field_name}' must be a timezone-aware datetime, got: {dt!r}")
