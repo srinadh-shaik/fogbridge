@@ -12,7 +12,7 @@ from backend.domain.weather import IST
 
 from .api_errors import ApiError
 
-_MAX_BYTES = 8192
+MAX_REQUEST_BYTES = 8192
 _LIVE_FIELDS = {
     "mode",
     "incoming_train",
@@ -45,9 +45,12 @@ def _finite(token: str) -> float:
 def _decode(body: str | bytes | None) -> dict:
     if not isinstance(body, (str, bytes)) or not body:
         raise ApiError("INVALID_REQUEST")
+    # Each character needs at least one UTF-8 byte. Bound work before encoding.
+    if len(body) > MAX_REQUEST_BYTES:
+        raise ApiError("REQUEST_TOO_LARGE")
     try:
         raw = body.encode("utf-8") if isinstance(body, str) else body
-        if len(raw) > _MAX_BYTES:
+        if len(raw) > MAX_REQUEST_BYTES:
             raise ApiError("REQUEST_TOO_LARGE")
         data = json.loads(
             raw.decode("utf-8"),

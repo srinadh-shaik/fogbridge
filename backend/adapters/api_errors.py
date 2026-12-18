@@ -2,8 +2,11 @@
 
 _MESSAGES = {
     "INVALID_JSON": "Send one valid UTF-8 JSON object with unique fields and finite numbers.",
-    "INVALID_REQUEST": "Send the assessment details as a JSON object.",
+    "INVALID_REQUEST": "Check the request body and remove any query parameters.",
+    "ROUTE_NOT_FOUND": "The requested route was not found.",
+    "METHOD_NOT_ALLOWED": "This method is unavailable for the requested route.",
     "REQUEST_TOO_LARGE": "Keep the request within 8 KiB.",
+    "UNSUPPORTED_MEDIA_TYPE": "Send uncompressed UTF-8 JSON with Content-Type application/json.",
     "UNKNOWN_FIELD": "Only include fields supported by the selected mode.",
     "VALIDATION_ERROR": "Check the highlighted journey details.",
     "UNSUPPORTED_MODE": "Select live or simulation mode.",
@@ -11,7 +14,11 @@ _MESSAGES = {
     "INVALID_JOURNEY_DATES": "Check the boarding and train origin dates.",
     "INVALID_STATION_COMBINATION": "Choose three different stations.",
     "INVALID_CONNECTION_CHRONOLOGY": "Choose an onward departure after the scheduled arrival.",
+    "RATE_LIMITED": "Too many requests. Please try again later.",
+    "LIVE_DISABLED": "Live assessments are currently disabled.",
     "RAILWAY_UNAVAILABLE": "We could not retrieve the timetable. Please try again later.",
+    "PROVIDER_QUOTA_EXHAUSTED": "The railway data service has reached its monthly limit.",
+    "ASSESSMENT_DEADLINE_EXCEEDED": "The assessment took too long. Please try again later.",
     "INTERNAL_ERROR": "We could not complete this assessment. Please try again later.",
 }
 
