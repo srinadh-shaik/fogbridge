@@ -8,7 +8,8 @@ from backend.domain.models import _assert_aware
 from .rail_client import RailError
 
 
-def _kinds(row: dict) -> set[str]:
+def exception_kinds(row: dict) -> set[str]:
+    """Read explicit type codes, including nested exceptions, without inferring boundaries."""
     kinds: set[str] = set()
 
     def visit(item: object, depth: int) -> None:
@@ -63,7 +64,7 @@ def parse_bulletin(data: dict) -> Bulletin:
             if not isinstance(number, str) or not number or number.strip() != number:
                 raise ValueError
             run = date.fromisoformat(row["startDate"])
-            alerts.extend(Alert(number, run, k) for k in sorted(_kinds(row)))
+            alerts.extend(Alert(number, run, k) for k in sorted(exception_kinds(row)))
         return Bulletin(stamp, tuple(alerts), complete)
     except (TypeError, ValueError, AttributeError, KeyError, OverflowError):
         raise RailError("Unusable exception bulletin") from None

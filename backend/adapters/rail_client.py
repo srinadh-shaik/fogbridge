@@ -4,11 +4,12 @@ import http.client
 import json
 import re
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from copy import deepcopy
 from datetime import date, datetime, time, timedelta
 from io import BytesIO
-from threading import Lock
+from threading import RLock
 from time import monotonic
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
@@ -90,6 +91,10 @@ def _parse_leg(row: dict, origin: str, destination: str, boarding: date) -> Leg:
     a, b = row["from"], row["to"]
     if a["code"] != origin or b["code"] != destination:
         raise ValueError("Wrong station pair")
+    if "sequence" in a or "sequence" in b:
+        first, last = a.get("sequence"), b.get("sequence")
+        if type(first) is not int or type(last) is not int or not 0 <= first < last:
+            raise ValueError("Invalid station order")
     uid = _number(row["train"]["number"])
     start_day, end_day = a["day"], b["day"]
     if (
@@ -140,12 +145,31 @@ class RailClient:
         self._request = request
         self._clock = clock
         self._budget = budget
-        self._lock = Lock()
+        self._lock = RLock()
         self._cache: dict[str, tuple[float, dict]] = {}
         self._recent: deque[float] = deque()
         self.calls = 0
         self.remaining: int | None = None
         self._blocked_until = 0.0
+
+    @contextmanager
+    def assessment_budget(self, limit: int) -> Iterator[int]:
+        """Cap additional attempts under the existing client quota. Yield the starting count."""
+        if type(limit) is not int or limit < 0:
+            raise ValueError("Invalid assessment budget")
+        with self._lock:
+            original = self._budget
+            self._budget = min(original, self.calls + limit)
+            try:
+                yield self.calls
+            finally:
+                self._budget = original
+
+    @property
+    def exhausted(self) -> bool:
+        """Whether another uncached request would exceed a request allowance."""
+        with self._lock:
+            return self.calls >= self._budget or self.remaining == 0
 
     def _get(self, path: str, ttl: int) -> dict:
         with self._lock:
@@ -154,7 +178,7 @@ class RailClient:
                 return deepcopy(self._cache[path][1])
             while self._recent and now - self._recent[0] >= 60:
                 self._recent.popleft()
-            if self.calls >= self._budget or self.remaining == 0:
+            if self.exhausted:
                 raise RailError("Request budget exhausted")
             if len(self._recent) >= 30 or now < self._blocked_until:
                 raise RailError("Rate limited. Try later.")

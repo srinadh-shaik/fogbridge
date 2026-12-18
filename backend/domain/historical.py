@@ -320,3 +320,12 @@ class Evidence:
                 "Actual event times approximate data availability. Publication times are absent.",
             ],
         }
+
+    def assessment_report(self, transfer_minutes: int, threshold: float | None = None) -> dict:
+        """Distinguish negative, zero and non-positive outcomes without changing v1 storage."""
+        result = self.report(transfer_minutes, threshold)
+        paired = result["paired"]
+        paired["non_positive"] = paired["negative"] + paired["zero"]
+        for key in ("negative", "zero", "non_positive"):
+            paired[key + "_frequency"] = paired[key] / paired["count"] if paired["count"] else None
+        return result

@@ -1,7 +1,7 @@
 """Station-area forecasts for passenger guidance. No effect on train times or risk scores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from zoneinfo import ZoneInfo
@@ -207,3 +207,25 @@ def simulate_fog(station: StationLocation, arrival_estimated_at: datetime) -> We
     return WeatherAssessment(
         station, target, "FogBridge simulation", HourlyForecast(hour, 150, 45), simulated=True
     )
+
+
+def weather_report(result: WeatherAssessment) -> dict[str, object]:
+    """Project only normalized passenger weather fields into a serializable report."""
+    hour = result.forecast
+    return {
+        "station": result.station.code,
+        "arrival_estimated_at": result.arrival_estimated_at.isoformat(),
+        "forecast_time": hour.forecast_estimated_at.isoformat() if hour else None,
+        "retrieved_at": result.observed_at.isoformat() if result.observed_at else None,
+        "requested_coordinates": asdict(result.station.coordinates),
+        "grid_coordinates": asdict(result.grid) if result.grid else None,
+        "visibility_metres": hour.visibility_metres if hour else None,
+        "weather_code": hour.weather_code if hour else None,
+        "visibility_category": result.visibility_category,
+        "fog_indication": result.fog_indication,
+        "advisory": result.advisory,
+        "source": result.source,
+        "available": result.available,
+        "simulated": result.simulated,
+        "error": result.error,
+    }

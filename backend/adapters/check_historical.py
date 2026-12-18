@@ -4,41 +4,13 @@ import argparse
 import json
 import sys
 from dataclasses import asdict
-from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
-from backend.domain.historical import IST, Evidence, Sample, Schedule, StopEvent
+from backend.application.simulation import synthetic_history
+from backend.domain.historical import IST
 
 from .build_historical import schedule_arguments, schedule_from
 from .historical_store import SOURCE, HistoricalStore
-
-
-def _synthetic(schedule: Schedule) -> Evidence:
-    def sample(train: str, clock: str, offset: int, delays: tuple[int, ...]) -> Sample:
-        events = []
-        for index, delay in enumerate(delays):
-            day = date(2025, 1, 6) + timedelta(days=index + offset)
-            scheduled = datetime.combine(day, time.fromisoformat(clock), IST)
-            events.append(
-                StopEvent(
-                    train,
-                    schedule.station,
-                    day,
-                    1,
-                    "completed",
-                    scheduled,
-                    scheduled + timedelta(minutes=delay),
-                    delay,
-                )
-            )
-        return Sample(tuple(events), {})
-
-    return Evidence(
-        schedule,
-        datetime(2025, 1, 15, tzinfo=IST),
-        sample(schedule.incoming, schedule.arrival, 0, (-5, 0, 100)),
-        sample(schedule.onward, schedule.departure, schedule.day_offset, (0, 20, 0)),
-    )
 
 
 def main() -> None:
@@ -56,11 +28,11 @@ def main() -> None:
     try:
         schedule = schedule_from(args)
         if args.synthetic:
-            evidence = _synthetic(schedule)
+            evidence = synthetic_history(schedule)
             generated = None
         else:
             evidence, generated = HistoricalStore(args.aggregate).load(schedule)
-        report = evidence.report(args.transfer_minutes, args.threshold)
+        report = evidence.assessment_report(args.transfer_minutes, args.threshold)
     except (OSError, ValueError, OverflowError) as exc:
         parser.error(str(exc))
     json.dump(
