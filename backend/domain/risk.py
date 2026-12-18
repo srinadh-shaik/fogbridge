@@ -10,7 +10,7 @@ Replace the body of `score_connection_risk` with the real probabilistic model.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .models import (
     Confidence,
@@ -32,7 +32,7 @@ def score_connection_risk(journey: Journey, evaluated_at: datetime | None = None
         A ConnectionRisk with level, score, and timestamp.
     """
     if evaluated_at is None:
-        evaluated_at = datetime.now(tz=timezone.utc)
+        evaluated_at = datetime.now(tz=UTC)
 
     # Placeholder: derive a naive score from the latest leg delay.
     # TODO: replace with a proper probabilistic buffer-time model.

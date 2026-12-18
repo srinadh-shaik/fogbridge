@@ -45,3 +45,16 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # Allow print() in test files for debugging output
 "tests/**" = ["T20"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["backend", "backend.*", "fixtures"]
+
+[tool.setuptools.package-data]
+fixtures = ["*.json"]
+
+[tool.mypy]
+explicit_package_bases = true

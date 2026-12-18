@@ -4,29 +4,22 @@ Unit tests for domain models.
 Run with: pytest tests/unit/test_models.py
 """
 
-import pytest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
+
+import pytest
 
 from backend.domain.models import (
     Confidence,
     ConnectionRisk,
-    DelayEstimate,
-    EventType,
-    Journey,
-    JourneyStatus,
     Leg,
     LegStatus,
-    Observation,
-    ObservationSource,
     RiskLevel,
     UncertaintyEnvelope,
     _assert_aware,
 )
 
-
 LONDON = ZoneInfo("Europe/London")
-UTC = timezone.utc
 
 AWARE_TS = datetime(2026, 1, 15, 8, 32, tzinfo=UTC)
 NAIVE_TS = datetime(2026, 1, 15, 8, 32)
@@ -67,20 +60,20 @@ class TestConnectionRisk:
 
 class TestLeg:
     def _make_leg(self, **overrides):
-        defaults = dict(
-            leg_id="leg_W12345_LDS_MAN",
-            train_uid="W12345",
-            service_date="2026-01-15",
-            origin_crs="LDS",
-            destination_crs="MAN",
-            departure_scheduled_at=datetime(2026, 1, 15, 8, 32, tzinfo=LONDON),
-            arrival_scheduled_at=datetime(2026, 1, 15, 9, 28, tzinfo=LONDON),
-            departure_estimated_at=datetime(2026, 1, 15, 8, 47, tzinfo=LONDON),
-            arrival_estimated_at=datetime(2026, 1, 15, 9, 43, tzinfo=LONDON),
-            platform="3A",
-            delay=None,
-            status=LegStatus.DELAYED,
-        )
+        defaults = {
+            "leg_id": "leg_W12345_LDS_MAN",
+            "train_uid": "W12345",
+            "service_date": "2026-01-15",
+            "origin_crs": "LDS",
+            "destination_crs": "MAN",
+            "departure_scheduled_at": datetime(2026, 1, 15, 8, 32, tzinfo=LONDON),
+            "arrival_scheduled_at": datetime(2026, 1, 15, 9, 28, tzinfo=LONDON),
+            "departure_estimated_at": datetime(2026, 1, 15, 8, 47, tzinfo=LONDON),
+            "arrival_estimated_at": datetime(2026, 1, 15, 9, 43, tzinfo=LONDON),
+            "platform": "3A",
+            "delay": None,
+            "status": LegStatus.DELAYED,
+        }
         defaults.update(overrides)
         return Leg(**defaults)
 

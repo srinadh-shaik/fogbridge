@@ -92,6 +92,9 @@ jobs:
 
   # ── Secret scanning ──────────────────────────────────────────────────────────
   secret-scan:
+    permissions:
+      contents: read
+      pull-requests: read
     name: Secret scan
     runs-on: ubuntu-latest
 
