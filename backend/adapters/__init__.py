@@ -1,0 +1,1 @@
+# FogBridge adapter layer

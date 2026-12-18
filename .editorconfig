@@ -1,0 +1,27 @@
+# EditorConfig — https://editorconfig.org
+# Applies to all editors that support the spec.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+# JSON and YAML — 2-space indent
+[*.{json,jsonc,yaml,yml}]
+indent_size = 2
+
+# TypeScript and JavaScript — 2-space indent (matches Prettier default)
+[*.{ts,tsx,js,jsx,mjs,cjs}]
+indent_size = 2
+
+# Markdown — preserve trailing spaces (two spaces = line break)
+[*.md]
+trim_trailing_whitespace = false
+
+# Makefiles require tabs
+[Makefile]
+indent_style = tab

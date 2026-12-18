@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ── Python unit tests (domain layer) ────────────────────────────────────────
+  python-unit-tests:
+    name: Python unit tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Run unit tests
+        run: pytest tests/unit/ -v --tb=short
+
+  # ── Python lint (ruff) ───────────────────────────────────────────────────────
+  python-lint:
+    name: Python lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+
+      - name: Install ruff
+        run: pip install -e ".[lint]"
+
+      - name: Lint with ruff
+        run: ruff check backend/ tests/
+
+  # ── Frontend checks ──────────────────────────────────────────────────────────
+  # This job is a no-op until the Vite scaffold is initialised in web/.
+  # Once web/package.json exists, remove the 'if' condition.
+  frontend-checks:
+    name: Frontend lint and type-check
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check whether frontend is initialised
+        id: frontend-exists
+        run: |
+          if [ -f web/package.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "web/package.json not found — skipping frontend checks"
+          fi
+
+      - name: Set up Node.js
+        if: steps.frontend-exists.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install frontend dependencies
+        if: steps.frontend-exists.outputs.exists == 'true'
+        run: npm ci
+        working-directory: web
+
+      - name: Type-check
+        if: steps.frontend-exists.outputs.exists == 'true'
+        run: npm run type-check
+        working-directory: web
+
+      - name: Lint
+        if: steps.frontend-exists.outputs.exists == 'true'
+        run: npm run lint
+        working-directory: web
+
+  # ── Secret scanning ──────────────────────────────────────────────────────────
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history needed for gitleaks
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

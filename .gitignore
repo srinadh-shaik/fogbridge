@@ -1,0 +1,106 @@
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+eggs/
+parts/
+var/
+sdist/
+wheels/
+*.manifest
+*.spec
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# ── Node / TypeScript ──────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+dist/
+build/
+*.tsbuildinfo
+
+# ── AWS CDK ───────────────────────────────────────────────────────────────────
+cdk.out/
+cdk.context.json
+*.d.ts
+
+# ── Environment & secrets ──────────────────────────────────────────────────────
+# .env.example is explicitly kept — all other .env variants are excluded
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials
+# AWS credentials files
+.aws/credentials
+.aws/config
+
+# ── IDE & OS ───────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Logs & temporaries ────────────────────────────────────────────────────────
+*.log
+*.tmp
+*.bak
+tmp/
+temp/
+
+# ── Test & coverage artefacts ─────────────────────────────────────────────────
+.coverage
+coverage/
+htmlcov/
+junit.xml
+test-results/
+
+# ── Frontend build output ─────────────────────────────────────────────────────
+web/dist/
+web/build/
+
+# ── CDK synthesis output ──────────────────────────────────────────────────────
+# Already listed above, but explicit paths guard against nested projects
+infra/cdk.out/
+infra/cdk.context.json

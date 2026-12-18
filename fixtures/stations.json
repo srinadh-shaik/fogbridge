@@ -1,0 +1,15 @@
+{
+  "_comment": "Synthetic station list. CRS codes reuse familiar three-letter codes for realism but carry no live operational data.",
+  "stations": [
+    { "crs": "LDS", "name": "Leeds Central",       "timezone": "Europe/London" },
+    { "crs": "MAN", "name": "Manchester Piccadilly","timezone": "Europe/London" },
+    { "crs": "MNR", "name": "Moorfield North",      "timezone": "Europe/London" },
+    { "crs": "YRK", "name": "York Gateway",         "timezone": "Europe/London" },
+    { "crs": "SHF", "name": "Sheffield Midland",    "timezone": "Europe/London" },
+    { "crs": "NOT", "name": "Nottingham Central",   "timezone": "Europe/London" },
+    { "crs": "DBY", "name": "Derby Riverside",      "timezone": "Europe/London" },
+    { "crs": "HUD", "name": "Huddersfield Junction","timezone": "Europe/London" },
+    { "crs": "WKF", "name": "Wakefield Westgate",   "timezone": "Europe/London" },
+    { "crs": "BRD", "name": "Bradford Interchange", "timezone": "Europe/London" }
+  ]
+}

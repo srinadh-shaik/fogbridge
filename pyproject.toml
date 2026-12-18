@@ -1,0 +1,47 @@
+[project]
+name = "fogbridge-backend"
+version = "0.1.0"
+description = "FogBridge backend — domain and adapter layers"
+requires-python = ">=3.12"
+
+# Runtime dependencies (adapters layer — not yet implemented).
+# Pin to major versions; update deliberately.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0,<9",
+    "tzdata>=2024.1",        # required on Windows for zoneinfo
+]
+lint = [
+    "ruff>=0.4,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "T20", # flake8-print (no print() in production code)
+]
+ignore = [
+    "E501",  # line length handled by formatter
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Allow print() in test files for debugging output
+"tests/**" = ["T20"]

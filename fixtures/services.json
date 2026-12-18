@@ -1,0 +1,69 @@
+{
+  "_comment": "Synthetic railway timetable. All train UIDs, times, and service details are fictional.",
+  "operating_day": "2026-01-15",
+  "services": [
+    {
+      "train_uid": "W12345",
+      "headcode": "1W45",
+      "operator": "Synthetic Northern",
+      "calling_points": [
+        { "crs": "LDS", "platform": "3A", "scheduled_departure": "08:32", "scheduled_arrival": null    },
+        { "crs": "MNR", "platform": "2",  "scheduled_departure": "08:58", "scheduled_arrival": "08:55" },
+        { "crs": "MAN", "platform": "5B", "scheduled_departure": null,    "scheduled_arrival": "09:28" }
+      ]
+    },
+    {
+      "train_uid": "W12346",
+      "headcode": "1W46",
+      "operator": "Synthetic Northern",
+      "calling_points": [
+        { "crs": "LDS", "platform": "1",  "scheduled_departure": "09:05", "scheduled_arrival": null    },
+        { "crs": "WKF", "platform": "1",  "scheduled_departure": "09:21", "scheduled_arrival": "09:19" },
+        { "crs": "SHF", "platform": "4",  "scheduled_departure": "09:48", "scheduled_arrival": "09:45" },
+        { "crs": "NOT", "platform": "3",  "scheduled_departure": null,    "scheduled_arrival": "10:22" }
+      ]
+    },
+    {
+      "train_uid": "W12347",
+      "headcode": "1W47",
+      "operator": "Synthetic TransPennine",
+      "calling_points": [
+        { "crs": "MAN", "platform": "7",  "scheduled_departure": "10:00", "scheduled_arrival": null    },
+        { "crs": "HUD", "platform": "2",  "scheduled_departure": "10:31", "scheduled_arrival": "10:29" },
+        { "crs": "LDS", "platform": "6",  "scheduled_departure": null,    "scheduled_arrival": "10:52" }
+      ]
+    },
+    {
+      "train_uid": "W12348",
+      "headcode": "1W48",
+      "operator": "Synthetic LNER",
+      "calling_points": [
+        { "crs": "LDS", "platform": "8",  "scheduled_departure": "11:15", "scheduled_arrival": null    },
+        { "crs": "YRK", "platform": "3",  "scheduled_departure": "11:40", "scheduled_arrival": "11:36" },
+        { "crs": "MAN", "platform": "9",  "scheduled_departure": null,    "scheduled_arrival": "13:05" }
+      ]
+    },
+    {
+      "train_uid": "W12349",
+      "headcode": "1W49",
+      "operator": "Synthetic Midland",
+      "calling_points": [
+        { "crs": "DBY", "platform": "1",  "scheduled_departure": "07:45", "scheduled_arrival": null    },
+        { "crs": "NOT", "platform": "2",  "scheduled_departure": "08:10", "scheduled_arrival": "08:08" },
+        { "crs": "SHF", "platform": "5",  "scheduled_departure": "08:42", "scheduled_arrival": "08:39" },
+        { "crs": "LDS", "platform": "2",  "scheduled_departure": null,    "scheduled_arrival": "09:18" }
+      ]
+    },
+    {
+      "train_uid": "W12350",
+      "headcode": "1W50",
+      "operator": "Synthetic Northern",
+      "calling_points": [
+        { "crs": "BRD", "platform": "A",  "scheduled_departure": "08:00", "scheduled_arrival": null    },
+        { "crs": "LDS", "platform": "5",  "scheduled_departure": "08:25", "scheduled_arrival": "08:22" },
+        { "crs": "WKF", "platform": "2",  "scheduled_departure": "08:40", "scheduled_arrival": "08:38" },
+        { "crs": "DBY", "platform": "3",  "scheduled_departure": null,    "scheduled_arrival": "09:35" }
+      ]
+    }
+  ]
+}
