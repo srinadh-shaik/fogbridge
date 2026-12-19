@@ -1,8 +1,11 @@
 import hashlib
 import json
-from datetime import UTC, datetime
+import os
+import re
+from datetime import UTC, date, datetime, time
 from pathlib import Path
 from statistics import median, quantiles
+from zoneinfo import ZoneInfo
 
 from config import (
     ARTIFACT_DIR,
@@ -43,6 +46,29 @@ def generate_checksum(data: dict) -> str:
     return hashlib.sha256(canonical_json(data)).hexdigest()
 
 
+def _uncertainty(changes: list[int]) -> dict:
+    uncertainty = {
+        "p10_change_min": None,
+        "median_change_min": None,
+        "p90_change_min": None,
+    }
+
+    if len(changes) >= MIN_SAMPLES:
+        percentiles = quantiles(
+            changes,
+            n=10,
+            method="inclusive",
+        )
+
+        uncertainty = {
+            "p10_change_min": round(percentiles[0], 2),
+            "median_change_min": round(median(changes), 2),
+            "p90_change_min": round(percentiles[8], 2),
+        }
+
+    return uncertainty
+
+
 def build_artifact(
     train_number: str,
     source: str,
@@ -75,24 +101,7 @@ def build_artifact(
 
     changes = [target_delay - source_delay for _, source_delay, target_delay in observations]
 
-    uncertainty = {
-        "p10_change_min": None,
-        "median_change_min": None,
-        "p90_change_min": None,
-    }
-
-    if len(changes) >= MIN_SAMPLES:
-        percentiles = quantiles(
-            changes,
-            n=10,
-            method="inclusive",
-        )
-
-        uncertainty = {
-            "p10_change_min": round(percentiles[0], 2),
-            "median_change_min": round(median(changes), 2),
-            "p90_change_min": round(percentiles[8], 2),
-        }
+    uncertainty = _uncertainty(changes)
 
     artifact = {
         "schema_version": SCHEMA_VERSION,
@@ -104,6 +113,7 @@ def build_artifact(
         "timezone": "Asia/Kolkata",
         "source": {
             "dataset": DATASET_NAME,
+            "revision": _revision(),
             "config": DATASET_CONFIG,
             "split": "train",
             "attribution": ("https://huggingface.co/datasets/" + DATASET_NAME),
@@ -117,7 +127,7 @@ def build_artifact(
         },
         "model_parameters": {
             "minimum_samples": MIN_SAMPLES,
-            "delay_tolerances_min": DELAY_TOLERANCES,
+            "delay_tolerances_min": list(DELAY_TOLERANCES),
             "aggregation": "median",
             "fallback": "persistence_baseline",
         },
@@ -138,21 +148,126 @@ def build_artifact(
     return artifact
 
 
+def _revision() -> str | None:
+    revision = os.getenv("FOGBRIDGE_DATASET_REVISION")
+    if revision is not None and not re.fullmatch("[a-f0-9]{40}", revision):
+        raise ValueError("Expected a full lowercase dataset commit SHA.")
+    return revision
+
+
+def _check_content(doc: dict, cutoff: datetime) -> None:
+    if (
+        doc["artifact_type"] != "conditional_delay_prediction"
+        or doc["deployment_mode"] != "shadow_only"
+        or doc["timezone"] != "Asia/Kolkata"
+        or doc["cutoff_policy"] != "exclusive"
+        or cutoff != TRAINING_CUTOFF
+        or doc["columns"] != ["start_date", "source_delay_min", "target_delay_min"]
+        or doc["uncertainty_scope"] != "unconditional_route_delay_change"
+    ):
+        raise ValueError("Unexpected artifact policy.")
+    source = doc["source"]
+    if (
+        source["dataset"] != DATASET_NAME
+        or source["config"] != DATASET_CONFIG
+        or source["split"] != "train"
+        or source["attribution"] != "https://huggingface.co/datasets/" + DATASET_NAME
+    ):
+        raise ValueError("Unexpected dataset.")
+    revision = source.get("revision")
+    expected = _revision()
+    if (revision is not None and not re.fullmatch("[a-f0-9]{40}", revision)) or (
+        expected is not None and revision != expected
+    ):
+        raise ValueError("Invalid dataset revision.")
+    route = doc["route"]
+    for key in ("source_station", "target_station"):
+        if not re.fullmatch("[A-Z0-9]+", route[key]):
+            raise ValueError("Invalid station.")
+    if (
+        route["source_station"] == route["target_station"]
+        or route["source_event"] != "departure"
+        or route["target_event"] != "arrival"
+    ):
+        raise ValueError("Invalid route.")
+    expected_parameters = {
+        "minimum_samples": MIN_SAMPLES,
+        "delay_tolerances_min": DELAY_TOLERANCES,
+        "aggregation": "median",
+        "fallback": "persistence_baseline",
+    }
+    if canonical_json(doc["model_parameters"]) != canonical_json(expected_parameters):
+        raise ValueError("Invalid model parameters.")
+    seen = set()
+    changes = []
+    for row in doc["observations"]:
+        if not isinstance(row, list) or len(row) != 3:
+            raise ValueError("Invalid observation.")
+        day, start, end = row
+        parsed = date.fromisoformat(day)
+        midnight = datetime.combine(parsed, time.min, ZoneInfo("Asia/Kolkata"))
+        if (
+            parsed.isoformat() != day
+            or day in seen
+            or midnight >= cutoff
+            or type(start) is not int
+            or type(end) is not int
+        ):
+            raise ValueError("Invalid observation.")
+        seen.add(day)
+        changes.append(end - start)
+    if canonical_json(doc["uncertainty"]) != canonical_json(_uncertainty(changes)):
+        raise ValueError("Invalid uncertainty.")
+
+
 def validate_artifact(artifact: dict) -> None:
+    """Normalize malformed input errors before publication."""
+    try:
+        _validate(artifact)
+    except (TypeError, KeyError, AttributeError, OverflowError, RecursionError) as exc:
+        raise ValueError("Malformed artifact.") from exc
+
+
+def _unique_object(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key.")
+        result[key] = value
+    return result
+
+
+def read_artifact(path: Path) -> dict:
+    """Validate a local export against this pipeline's configuration."""
+    with path.open("rb") as stream:
+        data = stream.read(1_048_577)
+    if len(data) > 1_048_576:
+        raise ValueError("Oversized artifact.")
+    try:
+        doc = json.loads(data, object_pairs_hook=_unique_object)
+        validate_artifact(doc)
+    except RecursionError as exc:
+        raise ValueError("Excessive JSON nesting.") from exc
+    return doc
+
+
+def _validate(artifact: dict) -> None:
     """Check artifact consistency before export."""
 
-    if artifact["schema_version"] != SCHEMA_VERSION:
+    if type(artifact["schema_version"]) is not int or artifact["schema_version"] != SCHEMA_VERSION:
         raise ValueError("Invalid schema version.")
 
     if artifact["model_version"] != MODEL_VERSION:
         raise ValueError("Invalid model version.")
 
+    if type(artifact["sample_count"]) is not int or not isinstance(artifact["observations"], list):
+        raise ValueError("Invalid sample data.")
     if artifact["sample_count"] != len(artifact["observations"]):
         raise ValueError("Sample count mismatch.")
 
     train = artifact["route"]["train_number"]
 
-    if not isinstance(train, str) or not train.isdigit():
+    if not isinstance(train, str) or not re.fullmatch("[0-9]+", train):
         raise ValueError("Invalid train number.")
 
     cutoff = datetime.fromisoformat(artifact["training_cutoff"])
@@ -168,6 +283,7 @@ def validate_artifact(artifact: dict) -> None:
     if generated < cutoff:
         raise ValueError("Generation time precedes cutoff.")
 
+    _check_content(artifact, cutoff)
     payload = artifact.copy()
 
     stored_checksum = payload.pop("sha256")
@@ -206,9 +322,7 @@ def save_artifact(artifact: dict) -> Path:
     temporary.write_bytes(canonical_json(artifact) + b"\n")
 
     # Read back and verify
-    saved = json.loads(temporary.read_text(encoding="utf-8"))
-
-    validate_artifact(saved)
+    read_artifact(temporary)
 
     temporary.replace(output)
 
