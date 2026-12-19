@@ -109,3 +109,11 @@ web/build/
 # Already listed above, but explicit paths guard against nested projects
 infra/cdk.out/
 infra/cdk.context.json
+# Historical railway datasets
+data/raw/
+data/processed/
+*.parquet
+*.feather
+
+# Jupyter notebooks
+.ipynb_checkpoints/
