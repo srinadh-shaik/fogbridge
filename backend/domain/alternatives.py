@@ -1,88 +1,91 @@
-"""
-Alternative routing engine.
+"""Direct replacements from the transfer station, evaluated at an explicit instant."""
 
-Given a disrupted journey, enumerates substitute services from the synthetic
-timetable and ranks them by total delay (ascending).
-
-Placeholder implementation — the ranking logic and uncertainty propagation
-are stubs to be replaced with a real algorithm.
-"""
-
-from __future__ import annotations
-
+from collections.abc import Iterable
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from math import isfinite
 
 from .models import (
     Alternative,
     AlternativeTradeOffs,
     Confidence,
     Journey,
+    Leg,
+    LegStatus,
     UncertaintyEnvelope,
+    _assert_aware,
 )
+from .risk import score_connection_risk, transfer_margin
 from .timetable import find_legs
 
 
 def find_alternatives(
     journey: Journey,
     max_results: int = 5,
-    search_window_hours: float = 2.0,
+    search_window_hours: float = 24.0,
+    *,
+    evaluated_at: datetime | None = None,
+    transfer_minutes: int = 15,
+    connection_index: int = 0,
+    candidates: Iterable[Leg] | None = None,
 ) -> list[Alternative]:
-    """Return up to *max_results* alternative journeys for a disrupted *journey*.
+    """Replace the onward suffix with one direct leg. Pass pre-screened provider candidates.
 
-    Searches the synthetic timetable for direct legs from the journey's origin
-    to destination departing within *search_window_hours* of now.
-
-    Returns an empty list when no alternatives exist.
+    The caller supplies the active connection and excludes confirmed departures,
+    diversions and stale live estimates. Without candidates, use synthetic fixtures.
     """
-    now = datetime.now(tz=UTC)
-    earliest = now
-    latest = now + timedelta(hours=search_window_hours)
-
-    candidate_legs = find_legs(
-        origin_crs=journey.origin_crs,
-        destination_crs=journey.destination_crs,
-        earliest_departure_at=earliest,
-        latest_departure_at=latest,
-    )
-
-    alternatives: list[Alternative] = []
-    for idx, leg in enumerate(candidate_legs):
-        # Skip legs that are already in the journey.
-        if any(existing.train_uid == leg.train_uid for existing in journey.legs):
+    now = evaluated_at or datetime.now(UTC)
+    _assert_aware(now, "evaluated_at")
+    if not 0 <= connection_index < len(journey.legs) - 1:
+        raise ValueError("Expected an incoming and an onward leg")
+    if not 1 <= max_results <= 10 or not isfinite(search_window_hours) or search_window_hours <= 0:
+        raise ValueError("Invalid search limits")
+    incoming = journey.legs[connection_index]
+    if incoming.status == LegStatus.CANCELLED:
+        return []
+    risk = score_connection_risk(journey, now, transfer_minutes=transfer_minutes)
+    ready = incoming.arrival_estimated_at + timedelta(minutes=transfer_minutes)
+    start = max(now, ready)
+    end = start + timedelta(hours=search_window_hours)
+    if candidates is None:
+        candidates = find_legs(incoming.destination_crs, journey.destination_crs, start, end)
+    used = {(leg.train_uid, leg.service_date) for leg in journey.legs}
+    results = []
+    for leg in candidates:
+        run = (leg.train_uid, leg.service_date)
+        if run in used or leg.status == LegStatus.CANCELLED:
             continue
-
-        # Placeholder delay calculation.
-        original_arrival = journey.legs[-1].arrival_scheduled_at
-        alt_arrival = leg.arrival_estimated_at
-        extra_minutes = max((alt_arrival - original_arrival).total_seconds() / 60.0, 0.0)
-
-        saved_risk = max(
-            0.0,
-            journey.connection_risk.score - 0.1 * (idx + 1),
+        if (
+            leg.origin_crs != incoming.destination_crs
+            or leg.destination_crs != journey.destination_crs
+        ):
+            continue
+        dep = leg.departure_estimated_at
+        arr = leg.arrival_estimated_at
+        if not start < dep <= end or arr <= dep:
+            continue
+        used.add(run)
+        extra = max(0.0, (arr - journey.legs[-1].arrival_scheduled_at).total_seconds() / 60)
+        revised = replace(journey, legs=[*journey.legs[: connection_index + 1], leg])
+        new_risk = score_connection_risk(revised, now, transfer_minutes=transfer_minutes)
+        results.append(
+            Alternative(
+                alternative_id=f"alt_{journey.journey_id}_{leg.train_uid}_{leg.service_date}",
+                journey_id=journey.journey_id,
+                legs=[leg],
+                total_delay_minutes=extra,
+                uncertainty=UncertaintyEnvelope(max(0, extra - 10), extra + 15, Confidence.LOW),
+                trade_offs=AlternativeTradeOffs(
+                    0, extra, round(max(0, risk.score - new_risk.score), 4)
+                ),
+                valid_until=min(now + timedelta(minutes=15), dep),
+            )
         )
-
-        alt = Alternative(
-            alternative_id=f"alt_{journey.journey_id}_{idx:02d}",
-            journey_id=journey.journey_id,
-            legs=[leg],
-            total_delay_minutes=round(extra_minutes, 1),
-            uncertainty=UncertaintyEnvelope(
-                p10_minutes=max(0.0, extra_minutes - 10),
-                p90_minutes=extra_minutes + 15,
-                confidence=Confidence.LOW,
-            ),
-            trade_offs=AlternativeTradeOffs(
-                extra_changes=0,
-                extra_minutes=round(extra_minutes, 1),
-                saved_connection_risk=round(saved_risk, 4),
-            ),
-            valid_until=now + timedelta(minutes=15),
+    results.sort(
+        key=lambda a: (
+            a.legs[0].arrival_estimated_at,
+            -transfer_margin(incoming, a.legs[0], transfer_minutes),
+            a.alternative_id,
         )
-        alternatives.append(alt)
-
-        if len(alternatives) >= max_results:
-            break
-
-    # Sort by ascending total delay.
-    alternatives.sort(key=lambda a: a.total_delay_minutes)
-    return alternatives
+    )
+    return results[:max_results]
