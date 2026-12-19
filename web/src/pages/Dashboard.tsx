@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import Navbar from "../components/Navbar"
+
 import JourneyForm from "../components/JourneyForm"
 import RiskCard from "../components/RiskCard"
 import JourneyTimeline from "../components/JourneyTimeline"
@@ -42,7 +42,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <Navbar />
+
 
       <main className="mx-auto max-w-7xl px-5 py-8">
 
