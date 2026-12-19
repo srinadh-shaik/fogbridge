@@ -1,7 +1,6 @@
 """Small, synchronous Open-Meteo forecast adapter with no credentials or retries."""
 
 import http.client
-import json
 import re
 from collections import OrderedDict
 from collections.abc import Callable
@@ -22,6 +21,9 @@ from backend.domain.weather import (
     WeatherAssessment,
 )
 
+from .execution import DeadlineExceeded, Execution, Outcome, provider_lock
+from .provider_http import decode_json, get
+
 _SOURCE = "Open-Meteo (https://open-meteo.com/)"
 _MAX_BYTES = 256 * 1024
 _CACHE_SIZE = 64
@@ -30,32 +32,36 @@ _CACHE_SIZE = 64
 class _ForecastError(Exception):
     """Only fixed diagnostic text may cross the provider boundary."""
 
+    def __init__(self, message: str, cause: Outcome = Outcome.INVALID_RESPONSE) -> None:
+        super().__init__(message)
+        self.cause = cause
 
-def _request(path: str) -> tuple[int, bytes]:
-    conn = http.client.HTTPSConnection("api.open-meteo.com", timeout=8)
-    try:
-        conn.request("GET", path, headers={"Accept": "application/json"})
-        with conn.getresponse() as response:
-            if response.status != 200:
-                return response.status, b""
-            header = response.getheader("Content-Length")
-            declared = None
-            if header is not None:
-                if not re.fullmatch(r"[0-9]{1,20}", header.strip(" \t")):
-                    raise _ForecastError("Invalid forecast length")
-                declared = int(header)
-                if declared > _MAX_BYTES:
-                    raise _ForecastError("Forecast response too large")
-            body = bytearray()
-            while chunk := response.read(min(16 * 1024, _MAX_BYTES + 1 - len(body))):
-                if len(body) + len(chunk) > _MAX_BYTES:
-                    raise _ForecastError("Forecast response too large")
-                body.extend(chunk)
-            if declared is not None and len(body) != declared:
-                raise _ForecastError("Incomplete forecast response")
-            return response.status, bytes(body)
-    finally:
-        conn.close()
+
+def _request(
+    path: str, execution: Execution | None, start: Callable[[], None]
+) -> tuple[int, bytes]:
+    with get("api.open-meteo.com", path, {"Accept": "application/json"}, execution, start) as (
+        response,
+        read,
+    ):
+        if response.status != 200:
+            return response.status, b""
+        header = response.getheader("Content-Length")
+        declared = None
+        if header is not None:
+            if not re.fullmatch(r"[0-9]{1,20}", header.strip(" \t")):
+                raise _ForecastError("Invalid forecast length")
+            declared = int(header)
+            if declared > _MAX_BYTES:
+                raise _ForecastError("Forecast response too large")
+        body = bytearray()
+        while chunk := read(min(16 * 1024, _MAX_BYTES + 1 - len(body))):
+            if len(body) + len(chunk) > _MAX_BYTES:
+                raise _ForecastError("Forecast response too large")
+            body.extend(chunk)
+        if declared is not None and len(body) != declared:
+            raise _ForecastError("Incomplete forecast response")
+        return response.status, bytes(body)
 
 
 def _local_hour(value: str) -> datetime:
@@ -67,7 +73,7 @@ def _local_hour(value: str) -> datetime:
 
 def _decode(body: bytes, start: date, end: date, observed_at: datetime) -> ForecastSeries:
     try:
-        doc = json.loads(body)
+        doc = decode_json(body)
         if not isinstance(doc, dict) or doc.get("error"):
             raise ValueError
         if (
@@ -114,7 +120,7 @@ class OpenMeteoClient:
         self,
         *,
         ttl_seconds: float = 1800,
-        request: Callable[[str], tuple[int, bytes]] = _request,
+        request: Callable[[str], tuple[int, bytes]] | None = None,
         clock: Callable[[], float] = monotonic,
         now: Callable[[], datetime] = _utc_now,
     ) -> None:
@@ -128,7 +134,9 @@ class OpenMeteoClient:
         self._lock = Lock()
         self.calls = 0
 
-    def _fetch(self, coordinates: Coordinates, start: date, end: date) -> ForecastSeries:
+    def _fetch(
+        self, coordinates: Coordinates, start: date, end: date, execution: Execution | None
+    ) -> ForecastSeries:
         path = "/v1/forecast?" + urlencode(
             {
                 "latitude": coordinates.latitude,
@@ -139,21 +147,43 @@ class OpenMeteoClient:
                 "end_date": end.isoformat(),
             }
         )
-        with self._lock:
+        with provider_lock(self._lock, execution):
             cached = self._cache.get(path)
             if cached and self._clock() < cached[0]:
                 self._cache.move_to_end(path)
+                if execution:
+                    execution.record("weather", Outcome.CACHE_HIT)
                 return cached[1]
-            self.calls += 1
+
+            def start_attempt() -> None:
+                if execution:
+                    execution.timeout()
+                    execution.weather_attempts += 1
+                self.calls += 1
+
             try:
-                status, body = self._request(path)
+                if self._request is None:
+                    status, body = _request(path, execution, start_attempt)
+                else:
+                    start_attempt()
+                    status, body = self._request(path)
             except (OSError, http.client.HTTPException, ValueError):
-                raise _ForecastError("Weather provider unavailable") from None
+                if execution:
+                    execution.timeout()
+                raise _ForecastError("Weather provider unavailable", Outcome.TRANSPORT) from None
+            if execution:
+                execution.timeout()
             if status != 200:
-                raise _ForecastError(f"Open-Meteo HTTP {status}")
-            if len(body) > _MAX_BYTES:
+                raise _ForecastError(
+                    f"Open-Meteo HTTP {status}",
+                    Outcome.RATE_LIMITED if status == 429 else Outcome.UNAVAILABLE,
+                )
+            if not isinstance(body, bytes) or len(body) > _MAX_BYTES:
                 raise _ForecastError("Forecast response too large")
             series = _decode(body, start, end, self._now())
+            if execution:
+                execution.timeout()
+                execution.record("weather", Outcome.SUCCESS, True)
             if self._ttl and any(hour.available for hour in series.hours):
                 self._cache[path] = (self._clock() + self._ttl, series)
                 self._cache.move_to_end(path)
@@ -161,16 +191,28 @@ class OpenMeteoClient:
                     self._cache.popitem(last=False)
             return series
 
-    def assess(self, station: StationLocation, arrival_estimated_at: datetime) -> WeatherAssessment:
+    def assess(
+        self,
+        station: StationLocation,
+        arrival_estimated_at: datetime,
+        *,
+        execution: Execution | None = None,
+    ) -> WeatherAssessment:
         """Return local forecast guidance, preserving missing data on any provider failure."""
         _assert_aware(arrival_estimated_at, "arrival_estimated_at")
         target = arrival_estimated_at.astimezone(IST)
         # At 23:30 or later, next midnight can be the nearest available hour.
         end = (target + MATCH_WINDOW).date()
+        before = execution.weather_attempts if execution else 0
         try:
-            series = self._fetch(station.coordinates, target.date(), end)
-        except _ForecastError as exc:
-            return WeatherAssessment(station, target, _SOURCE, error=str(exc))
+            series = self._fetch(station.coordinates, target.date(), end, execution)
+        except (DeadlineExceeded, _ForecastError) as exc:
+            if execution:
+                cause = exc.cause if isinstance(exc, _ForecastError) else Outcome.DEADLINE
+                execution.record("weather", cause, execution.weather_attempts > before)
+            return WeatherAssessment(
+                station, target, _SOURCE, error=str(exc) or "Assessment deadline exceeded"
+            )
         match = series.nearest(target)
         return WeatherAssessment(
             station,

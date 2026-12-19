@@ -8,6 +8,7 @@ from backend.domain.models import _assert_aware
 from backend.domain.weather import Fog, Visibility
 
 from .api_errors import ApiError
+from .execution import Outcome
 from .historical_store import DATASET
 
 _SIMULATION = "FogBridge simulation"
@@ -264,6 +265,9 @@ def _weather(data: dict, station: str, simulated: bool) -> dict:
     if available:
         # weather_report builds this from normalized station and forecast measurements.
         advisory = data["advisory"]
+    elif data.get("reason") == "CHECK_SKIPPED_DEADLINE":
+        reason = "CHECK_SKIPPED_DEADLINE"
+        advisory = "There was no time to retrieve the forecast. Monitor railway updates."
     elif data.get("reason") == "NO_COORDINATES":
         reason = "NO_COORDINATES"
         advisory = "The station location is unavailable for a local forecast."
@@ -406,6 +410,11 @@ def assessment_response(result: Assessment, request_id: str) -> dict:
         failure or invalid resolved chronology.
     """
     if result.data_quality.get("timetable_unavailable"):
+        cause = result.data_quality.get("timetable_failure")
+        if cause == Outcome.MONTHLY:
+            raise ApiError("PROVIDER_QUOTA_EXHAUSTED")
+        if cause == Outcome.DEADLINE:
+            raise ApiError("ASSESSMENT_DEADLINE_EXCEEDED")
         raise ApiError("RAILWAY_UNAVAILABLE")
     if "INVALID_CONNECTION_CHRONOLOGY" in result.connection.reasons:
         raise ApiError("INVALID_CONNECTION_CHRONOLOGY")

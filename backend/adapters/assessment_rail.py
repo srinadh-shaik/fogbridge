@@ -7,7 +7,8 @@ from backend.domain.assessment import Source, Timing
 from backend.domain.disruptions import Bulletin
 from backend.domain.models import Leg, LegStatus, _assert_aware
 
-from .rail_alerts import exception_kinds, parse_bulletin
+from .execution import Execution, Outcome
+from .rail_alerts import exception_kinds
 from .rail_client import IST, RailClient, RailError
 from .railradar import read_halt
 
@@ -129,22 +130,56 @@ def station_timing(leg: Leg, data: dict, now: datetime) -> Timing:
 class LiveRail:
     """One assessment's railway reads, sharing the caller's quota and validated client cache."""
 
-    def __init__(self, client: RailClient, now: datetime) -> None:
+    def __init__(
+        self, client: RailClient, now: datetime, execution: Execution, *, detailed: bool
+    ) -> None:
         self.client = client
         self.now = now
+        self.execution = execution
+        self.detailed = detailed
 
     def between(self, src: str, dst: str, boarding: date) -> list[Leg]:
         """Fetch scheduled direct segments on the passenger boarding day."""
-        return self.client.between(src, dst, boarding)
+        return self.client.between(src, dst, boarding, execution=self.execution)
 
     def bulletin(self) -> Bulletin:
         """Fetch and decode one shared active exceptions bulletin."""
-        return parse_bulletin(self.client.exceptions())
+        return self.client.bulletin(self.execution, self.now)
 
     def timing(self, leg: Leg) -> Timing:
         """Fetch the resolved run exactly once, retaining a labelled fallback on failure."""
+        timing = Timing(leg, issue="LIVE_UNAVAILABLE")
+
+        def validate(data: dict) -> bool:
+            nonlocal timing
+            timing = station_timing(leg, data, self.now)
+            if timing.leg.status == LegStatus.CANCELLED or timing.issue == "CONFIRMED_SKIPPED_STOP":
+                return True
+            return (
+                timing.issue is None
+                and timing.departure_source != "scheduled"
+                and timing.arrival_source != "scheduled"
+            )
+
         try:
-            data = self.client.live(leg.train_uid, date.fromisoformat(leg.service_date))
-        except (RailError, OSError, ValueError):
+            self.client.live(
+                leg.train_uid,
+                date.fromisoformat(leg.service_date),
+                execution=self.execution,
+                validate=validate,
+            )
+        except RailError as exc:
+            if self.detailed:
+                if exc.attempted:
+                    issue = "PROVIDER_UNAVAILABLE"
+                else:
+                    issue = {
+                        Outcome.BUDGET: "CHECK_SKIPPED_BUDGET",
+                        Outcome.MONTHLY: "PROVIDER_QUOTA_EXHAUSTED",
+                        Outcome.DEADLINE: "CHECK_SKIPPED_DEADLINE",
+                    }.get(exc.cause, "CHECK_SKIPPED_POLICY")
+                return Timing(leg, issue=issue)
             return Timing(leg, issue="LIVE_UNAVAILABLE")
-        return station_timing(leg, data, self.now)
+        except (OSError, ValueError):
+            return Timing(leg, issue="LIVE_UNAVAILABLE")
+        return timing

@@ -1,5 +1,6 @@
 """Read structured exception types. Do not guess boundaries from prose."""
 
+import re
 from datetime import date, datetime
 
 from backend.domain.disruptions import Alert, Bulletin
@@ -61,9 +62,11 @@ def parse_bulletin(data: dict) -> Bulletin:
         alerts: list[Alert] = []
         for row in rows:
             number = row["trainNumber"]
-            if not isinstance(number, str) or not number or number.strip() != number:
+            if not isinstance(number, str) or not re.fullmatch("[0-9]{1,6}", number):
                 raise ValueError
             run = date.fromisoformat(row["startDate"])
+            if run.isoformat() != row["startDate"]:
+                raise ValueError
             alerts.extend(Alert(number, run, k) for k in sorted(exception_kinds(row)))
         return Bulletin(stamp, tuple(alerts), complete)
     except (TypeError, ValueError, AttributeError, KeyError, OverflowError):

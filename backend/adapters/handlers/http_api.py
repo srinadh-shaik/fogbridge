@@ -9,6 +9,7 @@ from datetime import date, datetime
 from uuid import uuid4
 
 from backend.adapters.api_errors import ApiError
+from backend.adapters.assessment_live import LiveProviders
 from backend.adapters.assessment_request import MAX_REQUEST_BYTES, parse_assessment_request
 from backend.adapters.assessment_response import assessment_response
 from backend.adapters.rail_client import RailError
@@ -173,10 +174,14 @@ def handler(
         if request.mode == "simulation":
             result = assess(request)
         else:
-            if live is None:
+            if not callable(live):
                 raise ApiError("LIVE_DISABLED")
             try:
-                result = live(request)
+                result = (
+                    live(request, runtime=context)
+                    if isinstance(live, LiveProviders)
+                    else live(request)
+                )
             except RailError:
                 raise ApiError("RAILWAY_UNAVAILABLE") from None
             if result.mode != "live":

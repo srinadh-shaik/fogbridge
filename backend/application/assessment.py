@@ -1,11 +1,14 @@
 """Coordinate railway, weather and historical evidence for a single two-train assessment."""
 
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from typing import Protocol
 
 from backend.adapters.assessment_rail import LiveRail
+from backend.adapters.execution import Execution, Outcome
 from backend.adapters.historical_store import SOURCE
+from backend.adapters.open_meteo import OpenMeteoClient
 from backend.adapters.rail_client import RailClient, RailError
 from backend.domain.assessment import (
     Assessment,
@@ -24,6 +27,7 @@ from backend.domain.models import Leg
 from backend.domain.recovery import Search
 from backend.domain.weather import IST, StationLocation, WeatherAssessment, weather_report
 
+from .reconciliation import BlockHistory
 from .simulation import Simulation
 
 
@@ -59,7 +63,9 @@ class History(Protocol):
         ...
 
 
-def _history(req: AssessmentRequest, provider: History | None, a: Leg, b: Leg) -> dict:
+def _history(
+    req: AssessmentRequest, provider: History | None, a: Leg, b: Leg, execution: Execution | None
+) -> dict:
     if provider is None:
         return {"available": False, "reason": "NO_AGGREGATE"}
     arrival = a.arrival_scheduled_at.astimezone(IST)
@@ -75,6 +81,8 @@ def _history(req: AssessmentRequest, provider: History | None, a: Leg, b: Leg) -
             departure.strftime("%H:%M"),
             (departure.date() - arrival.date()).days,
         )
+        if execution and not execution.can_start_optional:
+            return {"available": False, "reason": "CHECK_SKIPPED_DEADLINE"}
         evidence, generated = provider.load(schedule)
         if evidence.schedule != schedule:
             return {"available": False, "reason": "SCHEDULE_MISMATCH"}
@@ -89,24 +97,40 @@ def _history(req: AssessmentRequest, provider: History | None, a: Leg, b: Leg) -
             "as_of": evidence.as_of,
             "generated_at": generated,
         }
-    except (OSError, ValueError, TypeError, OverflowError):
+    except (OSError, ValueError, TypeError, OverflowError, AttributeError, RuntimeError, KeyError):
         return {"available": False, "reason": "HISTORY_UNAVAILABLE"}
 
 
-def _weather(req: AssessmentRequest, provider: Weather | None, target: datetime) -> dict:
+def _weather(
+    req: AssessmentRequest, provider: Weather | None, target: datetime, execution: Execution | None
+) -> dict:
     if req.coordinates is None:
         return {"available": False, "reason": "NO_COORDINATES"}
     if provider is not None:
         try:
             station = StationLocation(req.transfer, req.coordinates)
-            weather = provider.assess(station, target)
+            if execution and not execution.can_start_optional:
+                execution.record("weather", Outcome.DEADLINE)
+                return {"available": False, "reason": "CHECK_SKIPPED_DEADLINE"}
+            if isinstance(provider, OpenMeteoClient):
+                weather = provider.assess(station, target, execution=execution)
+            else:
+                weather = provider.assess(station, target)
             if (
                 weather.station == station
                 and weather.arrival_estimated_at == target
                 and weather.simulated == (req.mode == "simulation")
             ):
                 return weather_report(weather)
-        except (OSError, ValueError, OverflowError):
+        except (
+            OSError,
+            ValueError,
+            OverflowError,
+            AttributeError,
+            TypeError,
+            RuntimeError,
+            KeyError,
+        ):
             pass
     return {
         "available": False,
@@ -118,7 +142,12 @@ def _weather(req: AssessmentRequest, provider: Weather | None, target: datetime)
 class _Session:
     """Memoize even failed timetable reads for the duration of one assessment."""
 
-    def __init__(self, req: AssessmentRequest, rail: Railway) -> None:
+    def __init__(
+        self, req: AssessmentRequest, rail: Railway, blocks: BlockHistory | None = None
+    ) -> None:
+        self.blocks = blocks
+        self.execution = rail.execution if isinstance(rail, LiveRail) else None
+        self.failure: Outcome | None = None
         self.req = req
         self.rail = rail
         self.tables: dict[tuple[str, str, date], list[Leg] | None] = {}
@@ -130,10 +159,22 @@ class _Session:
         if key not in self.tables:
             try:
                 self.tables[key] = self.rail.between(*key)
-            except (RailError, OSError, ValueError, OverflowError):
+            except (RailError, OSError, ValueError, OverflowError) as exc:
+                if self.resolved is None and self.failure is None:
+                    self.failure = exc.cause if isinstance(exc, RailError) else Outcome.UNAVAILABLE
                 self.tables[key] = None
                 self.warnings.append(f"Timetable unavailable for {src} to {dst} on {day}.")
         return self.tables[key]
+
+    def reconcile(self, timing: Timing, feed: Bulletin | None) -> Timing:
+        """Use only corroborated evidence after a previously verified operational block."""
+        if self.blocks is None or not isinstance(self.rail, LiveRail):
+            return timing
+        now = self.req.evaluated_at
+        result = self.blocks.reconcile(timing, feed, now)
+        if result.issue == "DISRUPTION_UNRESOLVED" or disruption(result, feed, now).blocked:
+            self.rail.client.invalidate_run(timing.leg, self.rail.execution)
+        return result
 
     def recover(
         self,
@@ -143,10 +184,15 @@ class _Session:
         feed: Bulletin | None,
         connection: Connection,
     ) -> Recovery:
+        if self.execution and (inbound.blocked or not connection.search_needed):
+            self.execution.record("recovery", Outcome.NOT_REQUESTED)
         if inbound.blocked:
             return Recovery("REPLAN_FROM_ORIGIN")
         if not connection.search_needed or connection.ready_at is None:
             return Recovery()
+        if self.execution and not self.execution.can_start_optional:
+            self.execution.record("recovery", Outcome.DEADLINE)
+            return Recovery("PARTIAL_SEARCH")
         req = self.req
         start = max(req.evaluated_at, connection.ready_at)
         search = Search(
@@ -155,18 +201,42 @@ class _Session:
         result = Recovery()
         rows = []
         for day in search.dates:
+            if self.execution and not self.execution.can_start_optional:
+                self.execution.record("recovery", Outcome.DEADLINE)
+                result.status = "PARTIAL_SEARCH"
+                break
             services = self.timetable(req.transfer, req.destination, day)
             if services is None:
                 result.status = "PARTIAL_SEARCH"
             else:
                 rows.extend((day, leg) for leg in services)
         options = search.screen_candidates(rows, result)
-        checked = {
-            (leg.train_uid, leg.service_date): self.rail.timing(leg)
-            for leg in search.shortlist(options)
-        }
+        if self.blocks and feed and feed.alerts:
+            # Remember confirmed exclusions even when the run never reaches the shortlist.
+            blocked = {
+                (row.get("train"), row.get("origin_date"))
+                for row in result.excluded
+                if row["reason"] in ("CANCELLED", "SEGMENT_BLOCKED")
+            }
+            for _, leg in rows:
+                if (leg.train_uid, leg.service_date) in blocked:
+                    self.reconcile(Timing(leg), feed)
+        checked = {}
+        for leg in search.shortlist(options):
+            key = leg.train_uid, leg.service_date
+            if self.execution and not self.execution.can_start_optional:
+                self.execution.record("tracking", Outcome.DEADLINE)
+                checked[key] = Timing(leg, issue="CHECK_SKIPPED_DEADLINE")
+            else:
+                checked[key] = self.rail.timing(leg)
+        if self.execution and len(checked) < len(options):
+            self.execution.record("shortlist", Outcome.DISABLED)
         search.finish(
-            [checked.get((t.leg.train_uid, t.leg.service_date), t) for t in options], result
+            [
+                self.reconcile(checked.get((t.leg.train_uid, t.leg.service_date), t), feed)
+                for t in options
+            ],
+            result,
         )
         for option in result.requires_verification:
             # Selection alone does not establish whether a network attempt was made.
@@ -185,7 +255,9 @@ class _Session:
             req.incoming_origin_date,
         )
         b = resolve(
-            self.timetable(req.transfer, req.destination, req.onward_date) or [],
+            (self.timetable(req.transfer, req.destination, req.onward_date) or [])
+            if self.failure is None
+            else [],
             req.onward,
             req.transfer,
             req.destination,
@@ -222,7 +294,10 @@ class _Session:
                 Recovery("NOT_ASSESSED"),
                 {
                     "timetable_resolved": False,
-                    "timetable_unavailable": any(table is None for table in self.tables.values()),
+                    "timetable_unavailable": self.failure is not None,
+                    "timetable_failure": self.failure
+                    if isinstance(self.rail, LiveRail) and self.rail.detailed
+                    else None,
                 },
                 [message],
                 self.warnings,
@@ -237,8 +312,8 @@ class _Session:
         fresh = feed is not None and timedelta(0) <= now - feed.observed_at <= timedelta(minutes=15)
         if not fresh or not feed or not feed.complete:
             self.warnings.append("Disruption bulletin unavailable, stale or incomplete.")
-        first = self.rail.timing(a)
-        second = self.rail.timing(b)
+        first = self.reconcile(self.rail.timing(a), feed)
+        second = self.reconcile(self.rail.timing(b), feed)
         inbound = disruption(first, feed, now)
         outbound = disruption(second, feed, now)
         connection = decide(req, first, second, inbound, outbound, feed)
@@ -280,6 +355,10 @@ def assess(
     weather: Weather | None = None,
     history: History | None = None,
     bulletin: Bulletin | None = None,
+    execution: Execution | None = None,
+    blocks: BlockHistory | None = None,
+    weather_factory: Callable[[], Weather] | None = None,
+    history_factory: Callable[[], History] | None = None,
 ) -> Assessment:
     """Evaluate at the request's injected instant.
 
@@ -288,6 +367,8 @@ def assess(
     """
     req = request
     if req.mode == "simulation":
+        execution = None
+        weather_factory = history_factory = None
         simulation = Simulation(req)
         session = _Session(req, simulation)
         result = session.run()
@@ -298,44 +379,80 @@ def assess(
     else:
         if railway is None:
             raise ValueError("Live assessment requires an explicit railway client")
-        session = _Session(req, LiveRail(railway, req.evaluated_at))
-        with railway.assessment_budget(req.budget) as initial:
-            result = session.run(bulletin)
-            calls = railway.calls - initial
-            remaining = railway.remaining
-            exhausted = railway.exhausted
-        if exhausted:
-            result.warnings.append(
-                "Railway request allowance exhausted. Some checks may be unavailable."
-            )
+        # CLI projections retain their legacy coarse issues. Restricted services supply
+        # an explicit execution and can distinguish omissions from attempted failures.
+        detailed = execution is not None
+        execution = execution or Execution(budget=req.budget)
+        execution.budget = min(execution.budget, req.budget, railway.attempt_limit)
+        rail = LiveRail(railway, req.evaluated_at, execution, detailed=detailed)
+        session = _Session(req, rail, blocks or railway.blocks)
+        result = session.run(bulletin)
+        calls = execution.railway_attempts
+        remaining = railway.remaining
+        exhausted = calls >= execution.budget
+        if any(op.outcome == Outcome.BUDGET for op in execution.operations):
+            result.warnings.append("Railway request allowance exhausted. Some checks were skipped.")
     result.provider_usage.update(
         railway_attempts=calls,
-        railway_budget=req.budget,
+        railway_budget=execution.budget if execution else req.budget,
         railway_remaining=remaining,
         railway_exhausted=exhausted,
+        weather_attempts=0,
     )
-    weather_start = getattr(weather, "calls", None)
-    if session.resolved is not None:
-        first, second = session.resolved
-        assert result.connection.arrival_estimated_at is not None
-        result.weather.update(_weather(req, weather, result.connection.arrival_estimated_at))
-        result.historical.update(_history(req, history, first, second))
-        if not result.weather["available"]:
-            result.warnings.append("No usable transfer weather forecast.")
-        if not result.historical["available"]:
-            result.warnings.append("No applicable historical sample.")
+    if session.resolved is None:
+        if execution:
+            for name in ("bulletin", "tracking", "recovery", "weather", "history"):
+                execution.record(name, Outcome.NOT_REQUESTED)
+        return result
+
+    first, second = session.resolved
+    target = result.connection.arrival_estimated_at
+    assert target is not None
+    # Optional factories may do local I/O. Defer even construction until after recovery.
     if (
-        weather is None
-        or req.mode == "simulation"
-        or req.coordinates is None
-        or session.resolved is None
+        execution
+        and req.coordinates is not None
+        and weather_factory
+        and execution.can_start_optional
     ):
-        result.provider_usage["weather_attempts"] = 0
+        try:
+            weather = weather_factory()
+        except (OSError, ValueError, RuntimeError, KeyError):
+            execution.record("weather_factory", Outcome.UNAVAILABLE)
+    if execution and req.coordinates is not None and not execution.can_start_optional:
+        execution.record("weather", Outcome.DEADLINE)
+        result.weather.update(available=False, reason="CHECK_SKIPPED_DEADLINE")
     else:
-        weather_end = getattr(weather, "calls", None)
-        result.provider_usage["weather_attempts"] = (
-            weather_end - weather_start
-            if type(weather_end) is int and type(weather_start) is int
-            else None
-        )
+        result.weather.update(_weather(req, weather, target, execution))
+        if execution and (weather is None or req.coordinates is None):
+            execution.record("weather", Outcome.NOT_CONFIGURED)
+        elif execution and not isinstance(weather, OpenMeteoClient):
+            execution.record(
+                "weather", Outcome.SUCCESS if result.weather["available"] else Outcome.UNAVAILABLE
+            )
+    if execution:
+        result.provider_usage["weather_attempts"] = execution.weather_attempts
+    if execution and history_factory and execution.can_start_optional:
+        try:
+            history = history_factory()
+        except (OSError, ValueError, RuntimeError, KeyError):
+            execution.record("history_factory", Outcome.UNAVAILABLE)
+    if execution and not execution.can_start_optional:
+        result.historical.update(available=False, reason="CHECK_SKIPPED_DEADLINE")
+    else:
+        result.historical.update(_history(req, history, first, second, execution))
+    if execution:
+        if result.historical.get("reason") == "CHECK_SKIPPED_DEADLINE":
+            execution.record("history", Outcome.DEADLINE)
+        elif history is None:
+            execution.record("history", Outcome.NOT_CONFIGURED)
+        else:
+            execution.record(
+                "history",
+                Outcome.SUCCESS if result.historical["available"] else Outcome.UNAVAILABLE,
+            )
+    if not result.weather["available"]:
+        result.warnings.append("No usable transfer weather forecast.")
+    if not result.historical["available"]:
+        result.warnings.append("No applicable historical sample.")
     return result
