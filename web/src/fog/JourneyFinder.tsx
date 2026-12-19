@@ -1,5 +1,6 @@
 import ConnectionPanel from "./ConnectionPanel";
 import "./autoRoutes.css";
+import "./ranking.css";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -22,6 +23,9 @@ export type Leg = {
   scheduled_arrival: string;
 };
 export type Trip = {
+  history_runs?: number;
+  stress_margin?: number | null;
+  p90_delay?: number | null;
   incoming: Leg;
   onward: Leg;
   scheduled_gap_minutes: number;
@@ -30,6 +34,8 @@ export type Trip = {
 };
 type ResponseData = {
   automatic?: boolean;
+  ranking?: string;
+  total_count?: number;
   station_count?: number;
   count: number;
   options: Trip[];
@@ -87,6 +93,31 @@ function LegView({ leg, names }: { leg: Leg; names: Props["names"] }) {
     </div>
   );
 }
+const modes = [
+  [
+    "recommended",
+    "Recommended",
+    "Balances past delays, travel time, spare time and how much history is available.",
+  ],
+  ["fast", "Fastest", "Shortest total time, including the change."],
+  [
+    "risk",
+    "Lower risk",
+    "Most spare time after allowing for a high incoming delay. Requires 10 prior runs.",
+  ],
+  [
+    "wait",
+    "Shortest wait",
+    "Least time between trains. Check how much time is left after walking.",
+  ],
+  [
+    "overnight",
+    "Overnight",
+    "Journeys that cross midnight in India, shortest first.",
+  ],
+  ["early", "Earliest arrival", "First to reach your destination."],
+  ["spare", "Most spare time", "Largest scheduled buffer after walking."],
+] as const;
 function Ticket({ trip: t, names, read }: Props & { trip: Trip }) {
   const [open, toggle] = useState(false);
   const left = t.remaining_margin_minutes;
@@ -107,6 +138,33 @@ function Ticket({ trip: t, names, read }: Props & { trip: Trip }) {
           </div>
           <LegView leg={t.onward} names={names} />
         </div>
+        {t.history_runs !== undefined && (
+          <details className="jr-proof">
+            <summary>
+              {t.stress_margin == null
+                ? "Limited history · " + t.history_runs + " prior runs"
+                : (t.stress_margin > 0
+                    ? t.stress_margin + " min left"
+                    : t.stress_margin === 0
+                      ? "No time left"
+                      : Math.abs(t.stress_margin) + " min short") +
+                  " with a high delay · " +
+                  t.history_runs +
+                  " prior runs"}
+            </summary>
+            <p>
+              {t.stress_margin == null
+                ? "Fewer than 10 earlier runs. The recommendation gives a neutral delay score and no evidence points."
+                : "For train " +
+                  t.incoming.train_number +
+                  " at " +
+                  (names[t.incoming.destination] || t.incoming.destination) +
+                  ", the 90th percentile of earlier arrival delays was " +
+                  t.p90_delay +
+                  " min. We subtract only positive delays from the scheduled spare time and assume the next train leaves on time."}
+            </p>
+          </details>
+        )}
       </div>
       <aside>
         <b className={left <= 15 ? "jf-tight" : ""}>
@@ -131,6 +189,7 @@ function Ticket({ trip: t, names, read }: Props & { trip: Trip }) {
   );
 }
 export default function JourneyFinder({ names, read }: Props) {
+  const [rank, setRank] = useState("recommended");
   const [auto, setAuto] = useState(true);
   const [via, setVia] = useState("");
   function changeMode(next: boolean) {
@@ -162,7 +221,7 @@ export default function JourneyFinder({ names, read }: Props) {
       ) || v.trim().toUpperCase()
     );
   }
-  async function search() {
+  async function search(mode = rank) {
     const [source, transfer, target] = [
       fields.source,
       fields.transfer,
@@ -185,9 +244,14 @@ export default function JourneyFinder({ names, read }: Props) {
         target,
         date: fields.date,
         transfer_minutes: fields.transfer_minutes,
-        ...(auto ? { auto_connections: "1" } : { connections: "1", transfer }),
+        ...(auto
+          ? { auto_connections: "1", ranking: mode }
+          : { connections: "1", transfer }),
       })) as ResponseData;
-      if (!Array.isArray(data.options) || (auto && !data.automatic))
+      if (
+        !Array.isArray(data.options) ||
+        (auto && (!data.automatic || data.ranking !== mode))
+      )
         throw Error();
       setVia("");
       setResult(data);
@@ -314,6 +378,38 @@ export default function JourneyFinder({ names, read }: Props) {
         Past schedules only · All times in IST · Delays and seat availability
         aren’t included
       </div>
+      {auto && (
+        <section className="jr-rank">
+          <div role="group" aria-label="Rank all journeys">
+            {modes.map(([id, label]) => (
+              <button
+                key={id}
+                disabled={busy}
+                aria-pressed={rank === id}
+                onClick={() => {
+                  if (rank === id) return;
+                  setRank(id);
+                  if (result) void search(id);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p>{modes.find((m) => m[0] === rank)?.[2]}</p>
+          {rank === "recommended" && (
+            <details>
+              <summary>How are journeys recommended?</summary>
+              <p>
+                40% for time left after a high delay, 30% for shorter travel,
+                20% for scheduled spare time and 10% for the number of earlier
+                runs. These are comparison weights, not odds of catching your
+                train.
+              </p>
+            </details>
+          )}
+        </section>
+      )}
       {result && (
         <>
           <div className="jf-heading">
@@ -325,18 +421,22 @@ export default function JourneyFinder({ names, read }: Props) {
               {result.automatic && !!result.station_count && (
                 <p className="ar-summary">
                   {result.station_count} possible change{" "}
-                  {result.station_count === 1 ? "station" : "stations"} ·
-                  Fastest journey per station listed first in the default order
+                  {result.station_count === 1 ? "station" : "stations"} · Ranked
+                  before selecting the top 20
                 </p>
               )}
               {options.length > 0 && (
                 <small>
-                  Showing {options.length} of {result.count} · Sorting and
-                  filters apply to the {all.length} loaded journeys
+                  Showing {options.length} of {result.count} ·{" "}
+                  {auto
+                    ? "Station filters cover the " +
+                      all.length +
+                      " displayed results."
+                    : "Sorting covers the displayed results."}
                 </small>
               )}
             </div>
-            {options.length > 0 && (
+            {!auto && options.length > 0 && (
               <select
                 aria-label="Sort displayed journeys"
                 value={sort}
@@ -368,8 +468,11 @@ export default function JourneyFinder({ names, read }: Props) {
           )}
           {!options.length && (
             <p>
-              Try a different date or change station. Some dates have limited
-              records.
+              {auto && rank === "risk" && result.total_count
+                ? "No connections have 10 earlier runs. Try Fastest or Recommended."
+                : auto && rank === "overnight" && result.total_count
+                  ? "No overnight journeys found. Try Fastest."
+                  : "Try another date or station. Some dates have limited records."}
             </p>
           )}
           {options.map((t) => (

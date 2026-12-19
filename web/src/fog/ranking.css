@@ -1,0 +1,59 @@
+#fb .jf .jr-rank {
+  background: #fff;
+  border: 1px solid #e7e4f1;
+  border-radius: 18px;
+  padding: 16px 18px;
+  margin: 20px 0;
+}
+#fb .jr-rank > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#fb .jf .jr-rank button {
+  font-size: 14px;
+  color: #544d70;
+  border-radius: 11px;
+  padding: 11px 14px;
+  background: #f6f5fc;
+  transition: none;
+}
+#fb .jf .jr-rank button[aria-pressed="true"] {
+  background: #5926c2;
+  color: white;
+}
+#fb .jf .jr-rank button:hover {
+  box-shadow: inset 0 0 0 1px #9163ef;
+}
+#fb .jf .jr-rank p,
+#fb .jf .jr-proof p {
+  font-size: 14px;
+  color: #514c68;
+  line-height: 1.6;
+  margin-top: 10px;
+}
+#fb .jf .jr-proof {
+  margin-top: 16px;
+  border-top: 1px solid #efecfa;
+  padding-top: 12px;
+}
+#fb .jf .jr-rank details {
+  margin-top: 9px;
+}
+#fb .jf :is(.jr-proof, .jr-rank) summary {
+  font-size: 14px;
+  letter-spacing: 0;
+  color: #57309f;
+  cursor: pointer;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  #fb .jf .jr-rank button {
+    font-size: 13px;
+    flex: 1 1 44%;
+    padding: 11px 4px;
+  }
+  #fb .jf .jr-rank {
+    padding: 12px;
+  }
+}

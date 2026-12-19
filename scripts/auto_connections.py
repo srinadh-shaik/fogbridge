@@ -39,17 +39,22 @@ WITH first_runs AS (
     WHERE n1 <> n2 AND dep2 > arr1
       AND dep2 >= arr1 + $walk * INTERVAL '1 minute'
       AND dep2 <= arr1 + INTERVAL '24 hours'
-), ranked AS (
-    SELECT *, row_number() OVER (
-        PARTITION BY via ORDER BY elapsed, arr2, gap DESC, n1, n2, d1, d2
-    ) AS position_at_station
-    FROM pairs
+), prior_runs AS (
+    SELECT a.train_number, a.station_code, a.start_date, max(a.delay_minutes) AS delay_min
+    FROM arrivals a
+    JOIN (SELECT DISTINCT n1, via FROM inbound) i
+      ON a.train_number=i.n1 AND a.station_code=i.via
+    WHERE a.scheduled_at < $begin AND a.observed_at < $begin
+      AND a.start_date < $board AND a.delay_minutes IS NOT NULL
+    GROUP BY a.train_number, a.station_code, a.start_date
+    HAVING count(*)=1
+), evidence AS (
+    SELECT train_number, station_code, count(*) AS samples,
+           quantile_cont(delay_min, 0.9) AS p90
+    FROM prior_runs GROUP BY train_number, station_code
 )
-SELECT n1,d1,dep1,arr1,via,n2,d2,dep2,arr2,count(*) OVER (),
-       count(*) FILTER (WHERE position_at_station=1) OVER ()
-FROM ranked
-ORDER BY (position_at_station=1) DESC, elapsed, arr2, gap DESC, via, n1, n2, d1, d2
-LIMIT 20
+SELECT n1,d1,dep1,arr1,via,n2,d2,dep2,arr2,coalesce(samples,0),p90
+FROM pairs LEFT JOIN evidence ON n1=train_number AND via=station_code
 """
 
 
@@ -70,6 +75,59 @@ def _leg(number, origin, source, target, departure, arrival):
     }
 
 
+MIN_RUNS = 10
+MODES = {"recommended", "fast", "risk", "wait", "overnight", "early", "spare", "stations"}
+
+
+def _rank(rows, mode, walk):
+    """Rank all candidates before truncating. Never interpret the score as probability."""
+    ranked = []
+    stations = set()
+    for row in rows:
+        n1, d1, dep1, arr1, via, n2, d2, dep2, arr2, samples, p90 = row
+        if mode == "overnight" and dep1.astimezone(IST).date() == arr2.astimezone(IST).date():
+            continue
+        usable = samples >= MIN_RUNS and p90 is not None
+        if mode == "risk" and not usable:
+            continue
+        elapsed = _minutes(dep1, arr2)
+        gap = _minutes(arr1, dep2)
+        margin = gap - walk
+        # Early arrivals never increase the buffer used for ranking.
+        buffer = margin - max(0, float(p90)) if usable else None
+        # Neutral historical component when evidence is insufficient.
+        resilience = min(1, max(0, (buffer + 30) / 60)) if usable else 0.5
+        score = (
+            40 * resilience
+            + 30 * 360 / (360 + elapsed)
+            + 20 * min(1, margin / 45)
+            + (10 * min(1, samples / 30) if usable else 0)
+        )
+        primary = {
+            "recommended": -score,
+            "risk": -buffer if usable else 0,
+            "fast": elapsed,
+            "overnight": elapsed,
+            "early": arr2,
+            "wait": gap,
+            "spare": -margin,
+            "stations": elapsed,
+        }[mode]
+        key = (primary, elapsed, arr2, -gap, via, n1, n2, d1, d2)
+        ranked.append((key, row, buffer))
+        stations.add(via)
+    ranked.sort(key=lambda item: item[0])
+    if mode == "stations":
+        # Preserve the previous API ordering for callers without a ranking parameter.
+        first = {}
+        for index, item in enumerate(ranked):
+            first.setdefault(item[1][4], index)
+        ranked = [item for _, item in sorted(
+            enumerate(ranked), key=lambda pair: pair[0] != first[pair[1][1][4]]
+        )]
+    return ranked, len(stations)
+
+
 def automatic_connections(con, cutoff, params):
     """Use local boarding day, including services originating on earlier dates."""
     source, target = (params[k][0].strip().upper() for k in ("source", "target"))
@@ -83,25 +141,34 @@ def automatic_connections(con, cutoff, params):
     ):
         raise ValueError("Invalid search")
     start = datetime.combine(boarding, time.min, IST)
+    mode = params.get("ranking", ["stations"])[0]
+    if mode not in MODES:
+        raise ValueError("Invalid ranking")
     rows = con.execute(
         SQL,
         {
             "src": source,
             "dst": target,
             "begin": start,
+            "board": boarding,
             "end_time": start + timedelta(days=1),
             "cut": cutoff,
             "walk": walk,
         },
     ).fetchall()
+    ranked, station_count = _rank(rows, mode, walk)
     options = []
-    for n1, d1, dep1, arr1, via, n2, d2, dep2, arr2, _, _ in rows:
+    for _, row, buffer in ranked[:20]:
+        n1, d1, dep1, arr1, via, n2, d2, dep2, arr2, samples, p90 = row
         gap = _minutes(arr1, dep2)
         options.append(
             {
                 "incoming": _leg(n1, d1, source, via, dep1, arr1),
                 "onward": _leg(n2, d2, via, target, dep2, arr2),
                 "transfer_station": via,
+                "history_runs": samples,
+                "p90_delay": round(float(p90), 1) if buffer is not None else None,
+                "stress_margin": round(buffer, 1) if buffer is not None else None,
                 "scheduled_gap_minutes": gap,
                 "transfer_minutes": walk,
                 "remaining_margin_minutes": gap - walk,
@@ -111,8 +178,10 @@ def automatic_connections(con, cutoff, params):
     return {
         "mode": "historical",
         "automatic": True,
-        "count": rows[0][-2] if rows else 0,
-        "station_count": rows[0][-1] if rows else 0,
+        "ranking": mode,
+        "total_count": len(rows),
+        "count": len(ranked),
+        "station_count": station_count,
         "options": options,
         "training_cutoff": cutoff.isoformat(),
     }

@@ -1,8 +1,8 @@
 """Single-user, read-only historical explorer. Run from the repository root."""
-
 import json
 import os
 import re
+import socket
 from datetime import date
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -217,6 +217,18 @@ def query(params):
         "quality": assess_data_quality(prediction),
     }
 
+class ExclusiveHTTPServer(HTTPServer):
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(
+                socket.SOL_SOCKET,
+                socket.SO_EXCLUSIVEADDRUSE,
+                1,
+            )
+
+        super().server_bind()
 
 class History(BaseHTTPRequestHandler):
 
@@ -292,14 +304,25 @@ class History(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    with HTTPServer(
-        ("127.0.0.1", 8765),
-        History,
-    ) as server:
+    try:
+        with ExclusiveHTTPServer(
+            ("127.0.0.1", 8765),
+            History,
+        ) as server:
+            print("FogBridge History Server")
+            print("Running at http://127.0.0.1:8765")
+            print("Training cutoff:", TRAINING_CUTOFF)
+            print("Press Ctrl+C to stop.")
 
-        print(
-            "History ready on 127.0.0.1:8765. Training cutoff",
-            TRAINING_CUTOFF,
-        )
+            server.serve_forever()
 
-        server.serve_forever()
+    except OSError as exc:
+        if exc.errno in (98, 10048, 10013):
+            raise SystemExit(
+                "Port 8765 is occupied or unavailable. "
+                "Check whether FogBridge is already running."
+            ) from None
+        raise
+
+    except KeyboardInterrupt:
+        print("\nHistory server stopped.")
