@@ -8,11 +8,23 @@ type Props = {
   samples: number;
   fallback: boolean;
   quality?: string;
+    initialGap?: number;
+  initialWalk?: number;
 };
 
-export default function ConnectionEstimate({ station, delay, low, high, samples, fallback, quality }: Props) {
-  const [gap, setGap] = useState(40);
-  const [walk, setWalk] = useState(15);
+export default function ConnectionEstimate({
+  station,
+  delay,
+  low,
+  high,
+  samples,
+  fallback,
+  quality,
+  initialGap = 40,
+  initialWalk = 15,
+}: Props) {
+  const [gap, setGap] = useState(initialGap);
+  const [walk, setWalk] = useState(initialWalk);
   const [onward, setOnward] = useState(0);
   const valid = [gap, walk, onward].every(Number.isFinite) && gap > 0 && walk >= 0 && onward >= 0;
   const margin = gap + onward - delay - walk;

@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, Search, TrainFront, Clock3 } from "lucide-react";
 import "./history.css";
+import JourneyFinder from "./JourneyFinder";
+import Valley from "./Valley";
 import ConnectionEstimate from "./ConnectionEstimate";
+import "./journeys.css";
 type Stops = { departures: string[]; arrivals: string[] };
 type Data = {
   records: [string, number, number][];
@@ -277,6 +280,7 @@ function Summary({ data, station }: { data: Data; station: string }) {
   );
 }
 export default function History({ back }: { back: () => void }) {
+  const [discover, setDiscover] = useState(true);
   const [directory, setDirectory] = useState<Directory>(),
     [train, T] = useState("12075"),
     [source, S] = useState(""),
@@ -337,124 +341,156 @@ export default function History({ back }: { back: () => void }) {
     }
   }
   return (
-    <main className="wrap screen history">
-      <button className="link" onClick={back}>
-        <ArrowLeft size={18} />
+    <main className="wrap jf">
+      <button className="jf-back" onClick={back}>
+        <ArrowLeft size={16} />
         Plan my journey
       </button>
-      <h1>How late will I arrive?</h1>
-      <p>
-        Estimate your delay from past journeys. This is an experiment and does
-        not track your train live.
-      </p>
-      <form
-        className="box"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void load();
-        }}
-      >
-        <fieldset disabled={busy}>
-          <label>
-            Train number
-            <input
-              list="matches"
-              required
-              pattern="[0-9]{5}"
-              title="Select a five-digit train number"
-              value={train}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => {
-                T(e.target.value);
-                F(undefined);
-                R(undefined);
-                E("");
-              }}
+      <div className="jf-banner">
+        <Valley />
+        <div>
+          <h1>{discover ? "Discover journeys" : "Predict your delay"}</h1>
+          <p>
+            {discover
+              ? "Compare train times and see how long you have to change."
+              : "See how late your train might arrive based on past trips."}
+          </p>
+        </div>
+      </div>
+      <div className="jf-tabs">
+        <button aria-pressed={discover} onClick={() => setDiscover(true)}>
+          <TrainFront size={18} />
+          Find connections
+        </button>
+        <button aria-pressed={!discover} onClick={() => setDiscover(false)}>
+          <Clock3 size={18} />
+          Predict delay
+        </button>
+      </div>
+      <div hidden={!discover}>
+        <JourneyFinder names={{ ...known, ...directory?.names }} read={read} />
+      </div>
+      <div hidden={discover} className="history screen">
+        <form
+          className="box"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void load();
+          }}
+        >
+          <fieldset disabled={busy}>
+            <label>
+              Train number
+              <input
+                list="matches"
+                required
+                pattern="[0-9]{5}"
+                title="Select a five-digit train number"
+                value={train}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => {
+                  T(e.target.value);
+                  F(undefined);
+                  R(undefined);
+                  E("");
+                }}
+              />
+            </label>
+            <datalist id="matches">
+              {suggestions.map(([n, name]) => (
+                <option key={n} value={n}>
+                  {name || n}
+                </option>
+              ))}
+            </datalist>
+            {stops && (
+              <>
+                <label>
+                  Leaving from
+                  <select
+                    value={source}
+                    onChange={(e) => {
+                      S(e.target.value);
+                      R(undefined);
+                      E("");
+                    }}
+                  >
+                    {stops.departures.map((v) => (
+                      <option key={v} value={v}>
+                        {station(v)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Going to
+                  <select
+                    value={target}
+                    onChange={(e) => {
+                      D(e.target.value);
+                      R(undefined);
+                      E("");
+                    }}
+                  >
+                    {stops.arrivals.map((v) => (
+                      <option key={v} value={v}>
+                        {station(v)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Minutes late
+                  <input
+                    required
+                    type="number"
+                    min={-1440}
+                    max={2880}
+                    value={delay}
+                    onChange={(e) => {
+                      L(e.target.value);
+                      R(undefined);
+                    }}
+                  />
+                </label>
+              </>
+            )}
+            <button
+              className="cta"
+              disabled={busy || (!!stops && source === target)}
+            >
+              <Search size={18} />
+              {busy
+                ? "Checking trips…"
+                : stops
+                  ? "Predict my delay"
+                  : "Find stations"}
+            </button>
+          </fieldset>
+          <small>
+            {stops
+              ? "Enter 0 for on time or a negative number for an early train."
+              : "Start typing a train number. Keep any leading zeros, as in 01904."}
+          </small>
+          {stops && source === target && <p>Select two different stations.</p>}
+          {error && <p role="alert">{error}</p>}
+        </form>
+        {data && (
+          <>
+            <Summary data={data} station={station(target)} />
+            <ConnectionEstimate
+              key={[train, source, target, delay].join("-")}
+              station={station(target)}
+              delay={data.prediction.predicted_delay_min}
+              low={data.prediction.p10_delay_min}
+              high={data.prediction.p90_delay_min}
+              samples={data.prediction.sample_size}
+              fallback={data.prediction.fallback_used}
+              quality={data.quality?.evidence_quality}
             />
-          </label>
-          <datalist id="matches">
-            {suggestions.map(([n, name]) => (
-              <option key={n} value={n}>
-                {name || n}
-              </option>
-            ))}
-          </datalist>
-          {stops && (
-            <>
-              <label>
-                Leaving from
-                <select
-                  value={source}
-                  onChange={(e) => {
-                    S(e.target.value);
-                    R(undefined);
-                    E("");
-                  }}
-                >
-                  {stops.departures.map((v) => (
-                    <option key={v} value={v}>
-                      {station(v)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Going to
-                <select
-                  value={target}
-                  onChange={(e) => {
-                    D(e.target.value);
-                    R(undefined);
-                    E("");
-                  }}
-                >
-                  {stops.arrivals.map((v) => (
-                    <option key={v} value={v}>
-                      {station(v)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Minutes late
-                <input
-                  required
-                  type="number"
-                  min={-1440}
-                  max={2880}
-                  value={delay}
-                  onChange={(e) => {
-                    L(e.target.value);
-                    R(undefined);
-                  }}
-                />
-              </label>
-            </>
-          )}
-          <button
-            className="cta"
-            disabled={busy || (!!stops && source === target)}
-          >
-            <Search size={18} />
-            {busy
-              ? "Checking trips…"
-              : stops
-                ? "Predict my delay"
-                : "Find stations"}
-          </button>
-        </fieldset>
-        <small>
-          {stops
-            ? "Enter 0 for on time or a negative number for an early train."
-            : "Start typing a train number. Keep any leading zeros, as in 01904."}
-        </small>
-        {stops && source === target && <p>Select two different stations.</p>}
-        {error && <p role="alert">{error}</p>}
-      </form>
-      {data && <>
-        <ConnectionEstimate key={`${train}-${source}-${target}-${delay}`} station={station(target)} delay={data.prediction.predicted_delay_min} low={data.prediction.p10_delay_min} high={data.prediction.p90_delay_min} samples={data.prediction.sample_size} fallback={data.prediction.fallback_used} quality={data.quality?.evidence_quality} />
-        <Summary data={data} station={station(target)} />
-      </>}
+          </>
+        )}
+      </div>
     </main>
   );
 }

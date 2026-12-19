@@ -1,0 +1,428 @@
+#fb .jf {
+  padding: 22px 0 70px;
+  --muted: #65617b;
+  --purple: #6532ce;
+  --edge: #e4e1ee;
+}
+#fb .jf .jf-back {
+  font-size: 14px;
+  color: var(--purple);
+  margin-bottom: 16px;
+}
+#fb .jf-banner {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #1b1244;
+  color: white;
+  display: flex;
+  align-items: center;
+  min-height: 172px;
+  padding: 32px 4%;
+}
+#fb .jf-banner .valley {
+  width: 65%;
+  height: 146%;
+  left: auto;
+  right: 0;
+  top: auto;
+  bottom: -11%;
+  mask-image: linear-gradient(90deg, transparent, #000 65%);
+}
+#fb .jf-banner h1 {
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 800;
+  line-height: 1.16;
+  letter-spacing: -0.05em;
+}
+#fb .jf-banner p {
+  color: #e6dffb;
+  margin-top: 10px;
+  max-width: 48ch;
+}
+#fb .jf-tabs {
+  display: flex;
+  gap: 24px;
+  margin-top: 12px;
+  padding-left: 10px;
+}
+#fb .jf-tabs button {
+  color: var(--muted);
+  padding: 14px 6px;
+  border-bottom: 3px solid transparent;
+}
+#fb .jf-tabs button[aria-pressed="true"] {
+  color: var(--purple);
+  border-color: currentColor;
+}
+#fb .jf-fields,
+#fb .jf-ticket {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  box-shadow: 0 5px 20px #29126606;
+  margin: 0;
+  min-width: 0;
+}
+#fb .jf-fields {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1.13fr 1.18fr 0.94fr auto;
+  align-items: center;
+  padding: 24px 22px;
+  gap: 12px;
+}
+#fb .jf-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  padding: 0 8px;
+}
+#fb .jf-fields label + label {
+  border-left: 1px solid var(--edge);
+  padding-left: 16px;
+}
+#fb .jf-fields span,
+#fb .jf-meta,
+#fb .jf-line b,
+#fb .jf-ticket aside b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#fb .jf-fields span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+#fb .jf-fields svg:not(button svg),
+#fb .jf-meta svg {
+  color: var(--purple);
+}
+#fb .jf-fields input {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  height: 32px;
+}
+#fb .jf-fields input[type="date"] {
+  font-size: 16px;
+}
+#fb .jf small,
+#fb .jf-note {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+#fb .jf-fields small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#fb .jf-fields .cta {
+  min-height: 58px;
+  padding: 0 22px;
+}
+#fb .jf-note {
+  margin: 12px 6px;
+}
+#fb .jf-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 30px 0 15px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#fb .jf-heading h2 {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+}
+#fb .jf-heading select {
+  background: white;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid var(--edge);
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+#fb .jf-ticket {
+  display: grid;
+  grid-template-columns: 1fr 235px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+#fb .jf-main {
+  padding: 22px 28px 26px;
+}
+#fb .jf-meta {
+  font-size: 13px;
+  font-weight: 700;
+  gap: 10px;
+  margin-bottom: 20px;
+  color: #524d6c;
+}
+#fb .jf-route {
+  display: grid;
+  grid-template-columns: 1fr 118px 1fr;
+  gap: 18px;
+  align-items: center;
+}
+#fb .jf-leg {
+  display: grid;
+  grid-template-columns: 1fr 0.85fr 1fr;
+  gap: 10px;
+  text-align: left;
+}
+#fb .jf-leg > div:last-child {
+  text-align: right;
+}
+#fb .jf-leg strong {
+  font-size: 25px;
+  letter-spacing: -0.045em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#fb .jf-leg span {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+  margin: 3px 0;
+}
+#fb .jf-line {
+  text-align: center;
+  padding-top: 7px;
+}
+#fb .jf-line b {
+  font-size: 13px;
+  justify-content: center;
+  color: var(--purple);
+}
+#fb .jf-line div {
+  height: 2px;
+  background: #c7b4f7;
+  margin: 13px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#fb .jf-line div:before,
+#fb .jf-line div:after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: 2px solid #8753e5;
+  border-radius: 50%;
+  background: white;
+}
+#fb .jf-line div:after {
+  background: #8753e5;
+}
+#fb .jf-wait {
+  text-align: center;
+  background: #f5f2ff;
+  border-radius: 14px;
+  color: #63557f;
+  font-size: 11px;
+  padding: 12px 3px;
+}
+#fb .jf-wait b {
+  display: block;
+  color: #5326af;
+  font-size: 15px;
+  margin: 3px 0;
+}
+#fb .jf-ticket aside {
+  border-left: 1px dashed #d8d2e8;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 20px;
+  background: #fcfbff;
+  gap: 9px;
+}
+#fb .jf-ticket aside b {
+  color: #08664e;
+  background: #def7ee;
+  padding: 6px 11px;
+  font-size: 13px;
+  border-radius: 20px;
+}
+#fb .jf-ticket aside .jf-tight {
+  color: #943712;
+  background: #fff0d8;
+}
+#fb .jf-ticket button {
+  color: white;
+  background: linear-gradient(115deg, #7943e7, #5421bb);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 14px;
+  box-shadow: 0 4px 10px #6230d122;
+}
+#fb .jf-ticket aside button {
+  width: 100%;
+  margin-top: 4px;
+}
+#fb .jf-ticket button:hover,
+#fb .jf-fields button:hover {
+  transform: translateY(-2px);
+}
+#fb .jf-check {
+  grid-column: 1/-1;
+  padding: 20px 26px;
+  background: #f5f2ff;
+  font-size: 14px;
+}
+#fb .jf-check input {
+  width: 88px;
+  background: white;
+  border: 1px solid #cec6df;
+  border-radius: 10px;
+  padding: 9px;
+  margin: 6px;
+}
+#fb .jf-check div {
+  margin-top: 10px;
+}
+#fb .jf [role="alert"] {
+  color: #a52a45;
+  padding: 12px;
+}
+#fb .jf .screen {
+  padding-top: 0;
+}
+#fb .jf .history form {
+  margin-top: 0;
+}
+@media (max-width: 1100px) {
+  #fb .jf-fields {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+  }
+  #fb .jf-fields label + label {
+    padding-left: 8px;
+  }
+  #fb .jf-fields label:nth-of-type(4) {
+    border: 0;
+  }
+  #fb .jf-ticket {
+    grid-template-columns: 1fr;
+  }
+  #fb .jf-ticket aside {
+    border-left: 0;
+    border-top: 1px dashed #d8d2e8;
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 14px 22px;
+  }
+  #fb .jf-ticket aside button {
+    width: auto;
+    margin: 0;
+  }
+}
+@media (max-width: 770px) {
+  #fb .jf-banner {
+    align-items: start;
+    padding: 24px 20px 110px;
+  }
+  #fb .jf-banner .valley {
+    height: 150px;
+    width: 100%;
+    bottom: 0;
+    mask-image: linear-gradient(transparent, #000 45%);
+  }
+  #fb .jf-banner p {
+    font-size: 13px;
+  }
+  #fb .jf-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 16px;
+    gap: 12px;
+  }
+  #fb .jf-fields label,
+  #fb .jf-fields label + label {
+    border: 0;
+    padding: 0;
+  }
+  #fb .jf-fields input[type="date"] {
+    font-size: 14px;
+  }
+  #fb .jf-fields .cta {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  #fb .jf-tabs {
+    gap: 12px;
+    padding: 0;
+    justify-content: center;
+  }
+  #fb .jf-tabs button {
+    font-size: 13px;
+    padding-inline: 2px;
+    gap: 4px;
+  }
+  #fb .jf-route {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  #fb .jf-wait {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px;
+  }
+  #fb .jf-ticket aside {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    padding: 16px;
+  }
+  #fb .jf-ticket aside button {
+    grid-column: 1/-1;
+  }
+  #fb .jf-main {
+    padding: 19px 16px;
+  }
+  #fb .jf-heading select {
+    width: 100%;
+  }
+  #fb .jf-leg strong {
+    font-size: 22px;
+  }
+  #fb .jf-meta {
+    gap: 6px;
+    font-size: 12px;
+  }
+  #fb .jf-ticket aside b {
+    font-size: 12px;
+    padding: 6px;
+  }
+}
+#fb .jf-heading select {
+  width: auto;
+}
+#fb .jf-route {
+  align-items: start;
+}
+#fb .jf-wait {
+  align-self: center;
+}
+@media (max-width: 770px) {
+  #fb .jf-heading select {
+    width: 100%;
+  }
+}
+#fb .jf-fields .cta {
+  grid-column: auto;
+}

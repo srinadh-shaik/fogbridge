@@ -79,6 +79,11 @@ def directory():
 
 def query(params):
     # Automatic historical connection discovery
+    if "auto_connections" in params:
+        from auto_connections import automatic_connections
+
+        return automatic_connections(con, TRAINING_CUTOFF, params)
+
     if "connections" in params:
         options = discover_connections(
             params["source"][0],
@@ -246,17 +251,17 @@ class History(BaseHTTPRequestHandler):
             status = 200
 
         except (KeyError, ValueError):
-            body = b'{"error":"Check the train, stations and delay."}'
+            body = json.dumps({
+                "error": "Invalid train, station, date or delay."
+            }).encode()
             status = 400
 
         except Exception as exc:
             print(type(exc).__name__, exc)
 
-            body = (
-                b'{"error":"Unable to read history. '
-                b'Check Python terminal."}'
-            )
-
+            body = json.dumps({
+                "error": "Unable to read history. Check Python terminal."
+            }).encode()
             status = 500
 
         self.send_response(status)
