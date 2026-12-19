@@ -1,0 +1,135 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Transform": "AWS::Serverless-2016-10-31",
+  "Description": "FogBridge public simulation API. Live provider execution is disabled.",
+  "Parameters": {
+    "Environment": {
+      "Type": "String",
+      "Default": "dev",
+      "AllowedValues": ["dev", "demo"]
+    },
+    "LambdaExecutionRoleArn": {
+      "Type": "String",
+      "Description": "Pre-approved Lambda execution role for this environment.",
+      "AllowedPattern": "^arn:aws(?:-[a-z0-9]+)*:iam::[0-9]{12}:role/(?:[A-Za-z0-9_+=,.@-]+/)*[A-Za-z0-9_+=,.@-]{1,64}$"
+    },
+    "DemoOrigin": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Approved HTTPS frontend origin for demo, without a path or trailing slash.",
+      "MaxLength": 261,
+      "AllowedPattern": "^(?:https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63})?$"
+    },
+    "EnableReservedConcurrency": {
+      "Type": "String",
+      "Default": "false",
+      "AllowedValues": ["false", "true"],
+      "Description": "Enable only after verifying capacity for two reserved executions."
+    }
+  },
+  "Rules": {
+    "RequireDemoOrigin": {
+      "RuleCondition": {"Fn::Equals": [{"Ref": "Environment"}, "demo"]},
+      "Assertions": [{
+        "Assert": {"Fn::Not": [{"Fn::Equals": [{"Ref": "DemoOrigin"}, ""]}]},
+        "AssertDescription": "The demo environment requires an approved HTTPS origin."
+      }]
+    }
+  },
+  "Conditions": {
+    "IsDemo": {"Fn::Equals": [{"Ref": "Environment"}, "demo"]},
+    "ReserveConcurrency": {"Fn::Equals": [{"Ref": "EnableReservedConcurrency"}, "true"]}
+  },
+  "Resources": {
+    "FogBridgeHttpApi": {
+      "Type": "AWS::Serverless::HttpApi",
+      "Properties": {
+        "StageName": "$default",
+        "DefinitionBody": {
+          "openapi": "3.0.1",
+          "info": {"title": {"Fn::Sub": "fogbridge-${Environment}"}, "version": "1.0"},
+          "paths": {}
+        },
+        "CorsConfiguration": {
+          "AllowOrigins": [{"Fn::If": ["IsDemo", {"Ref": "DemoOrigin"}, "http://localhost:5173"]}],
+          "AllowMethods": ["GET", "POST"],
+          "AllowHeaders": ["Content-Type"],
+          "AllowCredentials": false,
+          "MaxAge": 300
+        },
+        "DefaultRouteSettings": {
+          "ThrottlingRateLimit": {"Fn::If": ["IsDemo", 2, 1]},
+          "ThrottlingBurstLimit": {"Fn::If": ["IsDemo", 5, 2]}
+        },
+        "Tags": {"Project": "FogBridge", "Environment": {"Ref": "Environment"}, "ManagedBy": "SAM"}
+      }
+    },
+    "AssessmentFunction": {
+      "Type": "AWS::Serverless::Function",
+      "DependsOn": "AssessmentLogGroup",
+      "Properties": {
+        "FunctionName": {"Fn::Sub": "fogbridge-${Environment}-assessment"},
+        "Role": {"Ref": "LambdaExecutionRoleArn"},
+        "Runtime": "python3.12",
+        "Handler": "backend.adapters.handlers.http_api.handler",
+        "CodeUri": "build/runtime/",
+        "PackageType": "Zip",
+        "Architectures": ["x86_64"],
+        "MemorySize": 256,
+        "Timeout": 10,
+        "ReservedConcurrentExecutions": {"Fn::If": ["ReserveConcurrency", 2, {"Ref": "AWS::NoValue"}]},
+        "Events": {
+          "Health": {
+            "Type": "HttpApi",
+            "Properties": {
+              "ApiId": {"Ref": "FogBridgeHttpApi"},
+              "Path": "/health",
+              "Method": "GET",
+              "PayloadFormatVersion": "2.0",
+              "TimeoutInMillis": 12000
+            }
+          },
+          "Assessment": {
+            "Type": "HttpApi",
+            "Properties": {
+              "ApiId": {"Ref": "FogBridgeHttpApi"},
+              "Path": "/v1/assessments",
+              "Method": "POST",
+              "PayloadFormatVersion": "2.0",
+              "TimeoutInMillis": 12000
+            }
+          }
+        },
+        "Tags": {"Project": "FogBridge", "Environment": {"Ref": "Environment"}, "ManagedBy": "SAM"}
+      }
+    },
+    "AssessmentLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "DeletionPolicy": "Delete",
+      "UpdateReplacePolicy": "Delete",
+      "Properties": {
+        "LogGroupName": {"Fn::Sub": "/aws/lambda/fogbridge-${Environment}-assessment"},
+        "RetentionInDays": {"Fn::If": ["IsDemo", 7, 3]},
+        "Tags": [
+          {"Key": "Project", "Value": "FogBridge"},
+          {"Key": "Environment", "Value": {"Ref": "Environment"}},
+          {"Key": "ManagedBy", "Value": "SAM"}
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "ApiBaseUrl": {
+      "Value": {"Fn::Sub": "https://${FogBridgeHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"}
+    },
+    "HealthUrl": {
+      "Value": {"Fn::Sub": "https://${FogBridgeHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/health"}
+    },
+    "AssessmentUrl": {
+      "Value": {"Fn::Sub": "https://${FogBridgeHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/v1/assessments"}
+    },
+    "FunctionName": {"Value": {"Ref": "AssessmentFunction"}},
+    "HttpApiId": {"Value": {"Ref": "FogBridgeHttpApi"}},
+    "LogGroupName": {"Value": {"Ref": "AssessmentLogGroup"}}
+  }
+}
