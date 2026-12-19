@@ -1,10 +1,9 @@
 import json
-from config import get_connection, PROCESSED_DIR
+
+from config import PROCESSED_DIR, get_connection
 
 # Dataset location
-PROPAGATION_FILE = (
-    PROCESSED_DIR / "delay_propagation.parquet"
-)
+PROPAGATION_FILE = PROCESSED_DIR / "delay_propagation.parquet"
 
 # Initial experimental thresholds
 MIN_SAMPLES = 10
@@ -13,9 +12,7 @@ DELAY_TOLERANCES = [5, 10, 20, 30]
 
 # Check dataset
 if not PROPAGATION_FILE.is_file():
-    raise FileNotFoundError(
-        "Run delay_propagation.py first."
-    )
+    raise FileNotFoundError("Run delay_propagation.py first.")
 
 # Initialize DuckDB
 con = get_connection()
@@ -24,17 +21,10 @@ con.execute("SET threads = 1")
 con.execute("SET memory_limit = '1GB'")
 
 # Load historical transitions
-con.read_parquet(
-    PROPAGATION_FILE.as_posix()
-).create_view("propagation")
+con.read_parquet(PROPAGATION_FILE.as_posix()).create_view("propagation")
 
 
-def predict_delay(
-    train_number,
-    from_station,
-    to_station,
-    current_delay
-):
+def predict_delay(train_number, from_station, to_station, current_delay):
 
     train_number = str(train_number).strip()
     from_station = from_station.strip().upper()
@@ -48,7 +38,6 @@ def predict_delay(
 
     # Search similar historical observations
     for tolerance in DELAY_TOLERANCES:
-
         query = """
         WITH matched AS (
             SELECT
@@ -116,14 +105,7 @@ def predict_delay(
         """
 
         result = con.execute(
-            query,
-            [
-                train_number,
-                from_station,
-                to_station,
-                current_delay,
-                tolerance
-            ]
+            query, [train_number, from_station, to_station, current_delay, tolerance]
         ).fetchall()[0]
 
         (
@@ -134,118 +116,58 @@ def predict_delay(
             p90_change,
             recovery_rate,
             increase_rate,
-            unchanged_rate
+            unchanged_rate,
         ) = result
 
         # Use historical prediction when enough
         # matching observations are available
         if sample_size >= MIN_SAMPLES:
+            predicted_delay = current_delay + median_change
 
-            predicted_delay = (
-                current_delay + median_change
-            )
+            lower_estimate = current_delay + p10_change
 
-            lower_estimate = (
-                current_delay + p10_change
-            )
-
-            upper_estimate = (
-                current_delay + p90_change
-            )
+            upper_estimate = current_delay + p90_change
 
             return {
                 "train_number": train_number,
-
                 "from_station": from_station,
-
                 "to_station": to_station,
-
                 "current_delay_min": current_delay,
-
-                "predicted_delay_min": round(
-                    predicted_delay, 2
-                ),
-
-                "expected_delay_change_min": round(
-                    median_change, 2
-                ),
-
-                "mean_delay_change_min": round(
-                    mean_change, 2
-                ),
-
-                "p10_delay_min": round(
-                    lower_estimate, 2
-                ),
-
-                "p90_delay_min": round(
-                    upper_estimate, 2
-                ),
-
-                "recovery_percentage": round(
-                    recovery_rate * 100, 2
-                ),
-
-                "increase_percentage": round(
-                    increase_rate * 100, 2
-                ),
-
-                "unchanged_percentage": round(
-                    unchanged_rate * 100, 2
-                ),
-
+                "predicted_delay_min": round(predicted_delay, 2),
+                "expected_delay_change_min": round(median_change, 2),
+                "mean_delay_change_min": round(mean_change, 2),
+                "p10_delay_min": round(lower_estimate, 2),
+                "p90_delay_min": round(upper_estimate, 2),
+                "recovery_percentage": round(recovery_rate * 100, 2),
+                "increase_percentage": round(increase_rate * 100, 2),
+                "unchanged_percentage": round(unchanged_rate * 100, 2),
                 "sample_size": sample_size,
-
                 "matching_tolerance_min": tolerance,
-
-                "prediction_method":
-                    "conditional_historical",
-
+                "prediction_method": "conditional_historical",
                 "fallback_used": False,
-
-                "validated": False
+                "validated": False,
             }
 
     # Fallback when insufficient evidence exists
     return {
         "train_number": train_number,
-
         "from_station": from_station,
-
         "to_station": to_station,
-
         "current_delay_min": current_delay,
-
         "predicted_delay_min": current_delay,
-
         "expected_delay_change_min": 0,
-
         "mean_delay_change_min": None,
-
         "p10_delay_min": None,
-
         "p90_delay_min": None,
-
         "recovery_percentage": None,
-
         "increase_percentage": None,
-
         "unchanged_percentage": None,
-
         "sample_size": sample_size,
-
-        "matching_tolerance_min":
-            DELAY_TOLERANCES[-1],
-
-        "prediction_method":
-            "constant_delay_baseline",
-
+        "matching_tolerance_min": DELAY_TOLERANCES[-1],
+        "prediction_method": "constant_delay_baseline",
         "fallback_used": True,
-
         "validated": False,
-
-        "reason":
-            "Insufficient matching historical observations"
+        "reason": "Insufficient matching historical observations",
     }
 
 
@@ -289,13 +211,11 @@ def find_test_cases():
 
 # Main execution
 if __name__ == "__main__":
-
     print("\nFOGBRIDGE DELAY PREDICTION ENGINE")
 
     print("Historical dataset loaded successfully!")
 
     try:
-
         print("\nFinding suitable test cases...")
 
         test_cases = find_test_cases()
@@ -305,14 +225,7 @@ if __name__ == "__main__":
 
         # Automatic testing
         for index, case in enumerate(test_cases, start=1):
-
-            (
-                train_number,
-                from_station,
-                to_station,
-                observations,
-                typical_delay
-            ) = case
+            (train_number, from_station, to_station, observations, typical_delay) = case
 
             print(f"\nTEST CASE {index}")
             print("-" * 50)
@@ -321,61 +234,34 @@ if __name__ == "__main__":
                 train_number=train_number,
                 from_station=from_station,
                 to_station=to_station,
-                current_delay=int(typical_delay)
+                current_delay=int(typical_delay),
             )
 
-            print(
-                json.dumps(
-                    prediction,
-                    indent=4
-                )
-            )
+            print(json.dumps(prediction, indent=4))
 
         # Manual prediction
         print("\nMANUAL PREDICTION")
 
         while True:
-
-            choice = input(
-                "\nPredict another train? (y/n): "
-            ).strip().lower()
+            choice = input("\nPredict another train? (y/n): ").strip().lower()
 
             if choice != "y":
                 break
 
             try:
+                train_number = input("Enter train number: ").strip()
 
-                train_number = input(
-                    "Enter train number: "
-                ).strip()
+                from_station = input("Enter current station code: ").strip().upper()
 
-                from_station = input(
-                    "Enter current station code: "
-                ).strip().upper()
+                to_station = input("Enter target station code: ").strip().upper()
 
-                to_station = input(
-                    "Enter target station code: "
-                ).strip().upper()
+                current_delay = int(input("Enter current delay in minutes: "))
 
-                current_delay = int(
-                    input("Enter current delay in minutes: ")
-                )
-
-                prediction = predict_delay(
-                    train_number,
-                    from_station,
-                    to_station,
-                    current_delay
-                )
+                prediction = predict_delay(train_number, from_station, to_station, current_delay)
 
                 print("\nPREDICTION RESULT")
 
-                print(
-                    json.dumps(
-                        prediction,
-                        indent=4
-                    )
-                )
+                print(json.dumps(prediction, indent=4))
 
             except ValueError as error:
                 print(f"Invalid input: {error}")

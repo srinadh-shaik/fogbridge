@@ -1,9 +1,7 @@
 from typing import Any
 
 
-def assess_data_quality(
-    prediction: dict[str, Any]
-) -> dict[str, Any]:
+def assess_data_quality(prediction: dict[str, Any]) -> dict[str, Any]:
 
     sample_size = prediction.get("sample_size", 0)
     tolerance = prediction.get("matching_tolerance_min")
@@ -30,9 +28,7 @@ def assess_data_quality(
             "interval_width_min": interval_width,
             "fallback_used": fallback,
             "validated": False,
-            "reasons": [
-                "Insufficient matching historical journeys."
-            ]
+            "reasons": ["Insufficient matching historical journeys."],
         }
 
     # Evaluate sample size
@@ -82,11 +78,7 @@ def assess_data_quality(
         interval_score = 1
         reasons.append("High historical variability.")
 
-    total_score = (
-        sample_score
-        + tolerance_score
-        + interval_score
-    )
+    total_score = sample_score + tolerance_score + interval_score
 
     # Experimental evidence classification
     if tolerance is None or interval_width is None:
@@ -110,5 +102,5 @@ def assess_data_quality(
         "interval_width_min": interval_width,
         "fallback_used": fallback,
         "validated": False,
-        "reasons": reasons
+        "reasons": reasons,
     }

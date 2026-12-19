@@ -1,17 +1,12 @@
 from pathlib import Path
-from config import (
-    get_connection,
-    CLEAN_FILE,
-    PROCESSED_DIR
-)
+
+from config import CLEAN_FILE, PROCESSED_DIR, get_connection
 
 BATCHES = 32
 
 # Check input dataset
 if not Path(CLEAN_FILE).is_file():
-    raise FileNotFoundError(
-        "Clean dataset not found. Run preprocess.py first."
-    )
+    raise FileNotFoundError("Clean dataset not found. Run preprocess.py first.")
 
 # Initialize DuckDB
 con = get_connection()
@@ -23,10 +18,7 @@ con.execute("SET preserve_insertion_order = false")
 # Output directories
 batch_dir = PROCESSED_DIR / "propagation_batches"
 
-batch_dir.mkdir(
-    parents=True,
-    exist_ok=True
-)
+batch_dir.mkdir(parents=True, exist_ok=True)
 
 output = PROCESSED_DIR / "delay_propagation.parquet"
 
@@ -55,15 +47,9 @@ print("\nStarting delay propagation analysis...")
 
 # Process train journeys in batches
 for batch in range(BATCHES):
+    print(f"Processing batch {batch + 1}/{BATCHES}", flush=True)
 
-    print(
-        f"Processing batch {batch + 1}/{BATCHES}",
-        flush=True
-    )
-
-    batch_file = (
-        batch_dir / f"batch_{batch:02d}.parquet"
-    )
+    batch_file = batch_dir / f"batch_{batch:02d}.parquet"
 
     query = f"""
     WITH journey_stops AS (
@@ -186,24 +172,16 @@ for batch in range(BATCHES):
     """
 
     # Save batch to D drive
-    con.sql(query).write_parquet(
-        batch_file.as_posix(),
-        compression="zstd"
-    )
+    con.sql(query).write_parquet(batch_file.as_posix(), compression="zstd")
 
     batch_files.append(batch_file.as_posix())
 
-    print(
-        f"Batch {batch + 1} completed!",
-        flush=True
-    )
+    print(f"Batch {batch + 1} completed!", flush=True)
 
 print("\nCombining all batches...")
 
 # Combine all batch files
-con.read_parquet(batch_files).create_view(
-    "propagation"
-)
+con.read_parquet(batch_files).create_view("propagation")
 
 # Overall dataset summary
 print("\nDELAY PROPAGATION SUMMARY")
@@ -353,34 +331,23 @@ print(f"Total transitions: {total_transitions:,}")
 print(f"Invalid records: {invalid_records:,}")
 
 if total_transitions == 0:
-    raise ValueError(
-        "No valid delay transitions generated."
-    )
+    raise ValueError("No valid delay transitions generated.")
 
 if invalid_records > 0:
-    raise ValueError(
-        "Invalid delay propagation records detected."
-    )
+    raise ValueError("Invalid delay propagation records detected.")
 
 # Save final output
 temporary = output.with_suffix(".tmp.parquet")
 
 print("\nSaving delay propagation dataset...")
 
-con.table("propagation").write_parquet(
-    temporary.as_posix(),
-    compression="zstd"
-)
+con.table("propagation").write_parquet(temporary.as_posix(), compression="zstd")
 
 # Verify saved output
-saved_records = con.read_parquet(
-    temporary.as_posix()
-).count("*").fetchall()[0][0]
+saved_records = con.read_parquet(temporary.as_posix()).count("*").fetchall()[0][0]
 
 if saved_records != total_transitions:
-    raise ValueError(
-        "Saved record count mismatch."
-    )
+    raise ValueError("Saved record count mismatch.")
 
 con.close()
 

@@ -1,13 +1,10 @@
-from config import get_connection, RAW_FILES, check_dataset
+from config import RAW_FILES, check_dataset, get_connection
 
 check_dataset()
 
 con = get_connection()
 
-con.read_parquet(
-    RAW_FILES,
-    union_by_name=True
-).create_view("railway")
+con.read_parquet(RAW_FILES, union_by_name=True).create_view("railway")
 
 print("\nFIRST 10 RECORDS")
 

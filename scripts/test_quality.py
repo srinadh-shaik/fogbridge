@@ -1,8 +1,6 @@
 import json
 
-from backend.domain.data_quality import (
-    assess_data_quality
-)
+from backend.domain.data_quality import assess_data_quality
 
 predictions = [
     {
@@ -11,7 +9,7 @@ predictions = [
         "matching_tolerance_min": 5,
         "p10_delay_min": 11,
         "p90_delay_min": 29,
-        "fallback_used": False
+        "fallback_used": False,
     },
     {
         "train_number": "12639",
@@ -19,7 +17,7 @@ predictions = [
         "matching_tolerance_min": 5,
         "p10_delay_min": 8.8,
         "p90_delay_min": 12.2,
-        "fallback_used": False
+        "fallback_used": False,
     },
     {
         "train_number": "11107",
@@ -27,7 +25,7 @@ predictions = [
         "matching_tolerance_min": 5,
         "p10_delay_min": 0,
         "p90_delay_min": 9,
-        "fallback_used": False
+        "fallback_used": False,
     },
     {
         "train_number": "01904",
@@ -35,12 +33,11 @@ predictions = [
         "matching_tolerance_min": 30,
         "p10_delay_min": None,
         "p90_delay_min": None,
-        "fallback_used": True
-    }
+        "fallback_used": True,
+    },
 ]
 
 for prediction in predictions:
-
     result = assess_data_quality(prediction)
 
     print("\nTrain:", prediction["train_number"])

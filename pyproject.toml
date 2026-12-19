@@ -1,20 +1,31 @@
 [project]
 name = "fogbridge-backend"
 version = "0.1.0"
-description = "FogBridge backend — domain and adapter layers"
+description = "FogBridge backend - domain and adapter layers"
 requires-python = ">=3.12"
 
-# Runtime dependencies (adapters layer — not yet implemented).
-# Pin to major versions; update deliberately.
+# Runtime dependencies
 dependencies = []
 
 [project.optional-dependencies]
+
+# Development and testing dependencies
 dev = [
     "pytest>=8.0,<9",
-    "tzdata>=2024.1",        # required on Windows for zoneinfo
+    "tzdata>=2024.1",
 ]
+
+# Code quality and linting
 lint = [
     "ruff>=0.4,<1",
+]
+
+# Offline historical data processing,
+# statistical modelling and prediction
+historical = [
+    "duckdb==2.0.1",
+    "huggingface-hub==2.8.0",
+    "tzdata>=2024.1",
 ]
 
 [tool.pytest.ini_options]
@@ -29,22 +40,27 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = [
-    "E",   # pycodestyle errors
-    "W",   # pycodestyle warnings
-    "F",   # pyflakes
-    "I",   # isort
-    "UP",  # pyupgrade
-    "B",   # flake8-bugbear
-    "C4",  # flake8-comprehensions
-    "T20", # flake8-print (no print() in production code)
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # import sorting
+    "UP",   # Python syntax upgrades
+    "B",    # flake8-bugbear
+    "C4",   # flake8-comprehensions
+    "T20",  # prevent print statements in production
 ]
+
 ignore = [
     "E501",  # line length handled by formatter
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# Allow print() in test files for debugging output
+
+# Allow print statements in tests
 "tests/**" = ["T20"]
+
+# Allow progress reporting in offline scripts
+"scripts/**" = ["T20"]
 
 [build-system]
 requires = ["setuptools>=68"]

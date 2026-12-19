@@ -16,7 +16,7 @@ con.sql("""
 print("Dataset loaded successfully!")
 
 
-#Analysis 1 — Data coverage
+# Analysis 1 — Data coverage
 con.sql("""
 SELECT
     MIN(start_date) AS earliest_journey,
@@ -26,7 +26,7 @@ SELECT
         AS total_journeys
 FROM delays
 """).show()
-#Analysis 2 — Missing data
+# Analysis 2 — Missing data
 con.sql("""
 SELECT
     COUNT(*) AS total_records,
@@ -41,7 +41,7 @@ SELECT
     ) AS zero_quality_records
 FROM delays
 """).show()
-#Analysis 3 — Train running status
+# Analysis 3 — Train running status
 con.sql("""
 SELECT
     status,
@@ -51,7 +51,7 @@ FROM delays
 GROUP BY status
 ORDER BY total_journeys DESC
 """).show()
-#Analysis 4 — Train-specific delay
+# Analysis 4 — Train-specific delay
 con.sql("""
 SELECT
     train_number,
@@ -70,7 +70,7 @@ HAVING COUNT(*) >= 20
 ORDER BY avg_delay DESC
 LIMIT 20
 """).show()
-#Analysis 5 — Station-specific delay
+# Analysis 5 — Station-specific delay
 con.sql("""
 SELECT
     station_code,

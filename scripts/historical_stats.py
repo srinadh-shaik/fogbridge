@@ -1,5 +1,6 @@
 from pathlib import Path
-from config import get_connection, CLEAN_FILE, STATS_FILE
+
+from config import CLEAN_FILE, STATS_FILE, get_connection
 
 BATCHES = 32
 
@@ -40,11 +41,7 @@ batch_files = []
 print("\nStarting batch processing...")
 
 for batch in range(BATCHES):
-
-    print(
-        f"Processing batch {batch + 1}/{BATCHES}",
-        flush=True
-    )
+    print(f"Processing batch {batch + 1}/{BATCHES}", flush=True)
 
     batch_file = batch_dir / f"batch_{batch:02d}.parquet"
 
@@ -120,10 +117,7 @@ for batch in range(BATCHES):
     GROUP BY train_number, station_code
     """
 
-    con.sql(query).write_parquet(
-        batch_file.as_posix(),
-        compression="zstd"
-    )
+    con.sql(query).write_parquet(batch_file.as_posix(), compression="zstd")
 
     batch_files.append(batch_file.as_posix())
 
@@ -132,9 +126,7 @@ for batch in range(BATCHES):
 print("\nCombining all batches...")
 
 # Combine batch files
-con.read_parquet(batch_files).create_view(
-    "historical_stats"
-)
+con.read_parquet(batch_files).create_view("historical_stats")
 
 # Historical coverage
 print("\nHISTORICAL DATA COVERAGE")
@@ -195,14 +187,9 @@ if covered_records != total_records:
 # Save final output
 temporary = output.with_suffix(".tmp.parquet")
 
-con.table("historical_stats").write_parquet(
-    temporary.as_posix(),
-    compression="zstd"
-)
+con.table("historical_stats").write_parquet(temporary.as_posix(), compression="zstd")
 
-saved_records = con.read_parquet(
-    temporary.as_posix()
-).count("*").fetchall()[0][0]
+saved_records = con.read_parquet(temporary.as_posix()).count("*").fetchall()[0][0]
 
 if saved_records == 0:
     raise ValueError("Output file is empty.")
