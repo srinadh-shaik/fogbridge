@@ -56,6 +56,11 @@ cdk.context.json
 # ── Environment & secrets ──────────────────────────────────────────────────────
 # .env.example is explicitly kept — all other .env variants are excluded
 .env
+.env.*
+.aws/
+.aws-sam/
+samconfig.toml
+*.parquet
 .env.local
 .env.development.local
 .env.test.local
