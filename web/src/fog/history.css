@@ -115,3 +115,48 @@
     flex: 1 1 100%;
   }
 }
+#fb .history .evidenceTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#fb .history .evidencePill {
+  padding: 7px 12px;
+  border-radius: 100px;
+  background: #eeebf8;
+  color: #4e387d;
+  font-weight: 700;
+  font-size: 13px;
+}
+#fb .history .evidencePill.high {
+  background: #e0f4ed;
+  color: #075e4e;
+}
+#fb .history .evidencePill.low,
+#fb .history .evidencePill.insufficient {
+  background: #fff0d8;
+  color: #79480b;
+}
+#fb .history .evidenceGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+#fb .history .evidenceGrid div {
+  background: #f6f4fa;
+  padding: 14px;
+  border-radius: 12px;
+}
+#fb .history .evidenceGrid strong {
+  display: block;
+  font-size: 18px;
+  margin-top: 6px;
+}
+@media (max-width: 660px) {
+  #fb .history .evidenceGrid {
+    grid-template-columns: 1fr;
+  }
+}

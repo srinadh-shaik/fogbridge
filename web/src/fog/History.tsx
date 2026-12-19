@@ -4,16 +4,23 @@ import "./history.css";
 type Stops = { departures: string[]; arrivals: string[] };
 type Data = {
   records: [string, number, number][];
+  quality?: {
+    evidence_quality: "HIGH" | "MODERATE" | "LOW" | "INSUFFICIENT";
+    sample_size: number;
+    interval_width_min: number | null;
+    fallback_used: boolean;
+    validated: false;
+  };
   prediction: {
     training_cutoff: string;
     model_version: string;
     fallback_used: boolean;
     sample_size: number;
     predicted_delay_min: number;
-    p10_delay_min: number;
-    p90_delay_min: number;
-    recovery_percentage: number;
-    increase_percentage: number;
+    p10_delay_min: number | null;
+    p90_delay_min: number | null;
+    recovery_percentage: number | null;
+    increase_percentage: number | null;
     matching_tolerance_min: number;
     current_delay_min: number;
   };
@@ -155,13 +162,15 @@ function Summary({ data, station }: { data: Data; station: string }) {
                   : "The delay may stay the same"}
           </b>
           <p>At departure · {timing(now)}</p>
-          {!p.fallback_used && (
-            <p>
-              Estimated range · {timing(p.p10_delay_min)} to{" "}
-              {timing(p.p90_delay_min)}. Actual times can fall outside this
-              range.
-            </p>
-          )}
+          {!p.fallback_used &&
+            p.p10_delay_min !== null &&
+            p.p90_delay_min !== null && (
+              <p>
+                Estimated range · {timing(p.p10_delay_min)} to{" "}
+                {timing(p.p90_delay_min)}. Actual times can fall outside this
+                range.
+              </p>
+            )}
         </section>
         <section className="box">
           <h3>What happened on similar trips?</h3>
@@ -187,6 +196,52 @@ function Summary({ data, station }: { data: Data; station: string }) {
           )}
         </section>
       </div>
+      {data.quality && (
+        <section className="box evidence">
+          <div className="evidenceTitle">
+            <h3>How much evidence supports this estimate?</h3>
+            <span
+              className={
+                "evidencePill " + data.quality.evidence_quality.toLowerCase()
+              }
+            >
+              {
+                {
+                  HIGH: "Stronger evidence",
+                  MODERATE: "Moderate evidence",
+                  LOW: "Limited evidence",
+                  INSUFFICIENT: "Not enough evidence",
+                }[data.quality.evidence_quality]
+              }
+            </span>
+          </div>
+          <div className="evidenceGrid">
+            <div>
+              <small>Similar past trips</small>
+              <strong>{data.quality.sample_size}</strong>
+            </div>
+            <div>
+              <small>Difference from your delay</small>
+              <strong>Within {p.matching_tolerance_min} min</strong>
+            </div>
+            <div>
+              <small>Spread of estimated range</small>
+              <strong>
+                {data.quality.interval_width_min === null
+                  ? "Unavailable"
+                  : `${data.quality.interval_width_min} min`}
+              </strong>
+            </div>
+          </div>
+          <p>
+            {data.quality.fallback_used
+              ? "Too few comparable trips. We cannot estimate how the delay may change."
+              : "More similar trips and a narrower range provide stronger historical evidence."}{" "}
+            This is not a probability of arriving on time or a measure of
+            prediction accuracy.
+          </p>
+        </section>
+      )}
       <Chart rows={records} />
       <details className="box">
         <summary>See all trips and calculation details</summary>
