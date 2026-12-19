@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Search } from "lucide-react";
 import "./history.css";
+import ConnectionEstimate from "./ConnectionEstimate";
 type Stops = { departures: string[]; arrivals: string[] };
 type Data = {
   records: [string, number, number][];
@@ -450,7 +451,10 @@ export default function History({ back }: { back: () => void }) {
         {stops && source === target && <p>Select two different stations.</p>}
         {error && <p role="alert">{error}</p>}
       </form>
-      {data && <Summary data={data} station={station(target)} />}
+      {data && <>
+        <ConnectionEstimate key={`${train}-${source}-${target}-${delay}`} station={station(target)} delay={data.prediction.predicted_delay_min} low={data.prediction.p10_delay_min} high={data.prediction.p90_delay_min} samples={data.prediction.sample_size} fallback={data.prediction.fallback_used} quality={data.quality?.evidence_quality} />
+        <Summary data={data} station={station(target)} />
+      </>}
     </main>
   );
 }

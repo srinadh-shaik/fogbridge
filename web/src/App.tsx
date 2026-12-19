@@ -195,7 +195,7 @@ export default function App() {
               style={{ marginBottom: 24 }}
               onClick={() => go("history")}
             >
-              Predict my delay <ArrowRight size={18} />
+              Plan with historical data <ArrowRight size={18} />
             </button>
             <div className="row">
               <h2>Explore scenarios</h2>
@@ -230,7 +230,7 @@ export default function App() {
             <div>
               <h2>How it works</h2>
               <p>
-                All journeys are fictional. Check official railway updates
+                Example journeys are fictional. Historical estimates use past records. Check official railway updates
                 before travelling.
               </p>
             </div>
