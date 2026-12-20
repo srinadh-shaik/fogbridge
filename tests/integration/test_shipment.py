@@ -379,3 +379,96 @@ esac
     assert "--if-none-match *" in trace and "fogbridge/host/" + digest in trace
     assert "ParameterKey=SiteDomain,ParameterValue=dtest.cloudfront.net" in trace
     assert trace.count("create-change-set") == 2 and trace.count("execute-change-set") == 1
+
+
+def _processed_limits():
+    source = json.loads((release.ROOT / "infra/template.yaml").read_bytes())
+    api = source["Resources"]["FogBridgeHttpApi"]["Properties"]
+    stage = {
+        "ApiId": {"Ref": "FogBridgeHttpApi"},
+        "StageName": api["StageName"],
+        "AutoDeploy": True,
+        "DefaultRouteSettings": api["DefaultRouteSettings"],
+    }
+    return stage, source["Resources"]["AssessmentLogGroup"]["Properties"], source["Conditions"]
+
+
+def test_reviewed_dev_limits():
+    """Accept both the reviewed SAM expressions and their resolved dev settings."""
+    stage, logs, conditions = _processed_limits()
+    ship._dev_limits(stage, logs, conditions)
+    stage["DefaultRouteSettings"] = {"ThrottlingRateLimit": 1.0, "ThrottlingBurstLimit": 2}
+    logs["RetentionInDays"] = 3
+    ship._dev_limits(stage, logs, {})
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "StageName",
+        "AutoDeploy",
+        "ApiId",
+        "DefaultRouteSettings",
+        "ThrottlingRateLimit",
+        "ThrottlingBurstLimit",
+        "RetentionInDays",
+    ],
+)
+def test_missing_dev_setting(key):
+    """Reject incomplete stages, defaults and log retention."""
+    stage, logs, conditions = _processed_limits()
+    for target in (stage, stage["DefaultRouteSettings"], logs):
+        if key in target:
+            del target[key]
+            break
+    with pytest.raises(ValueError):
+        ship._dev_limits(stage, logs, conditions)
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("StageName", "dev"),
+        ("AutoDeploy", 1),
+        ("DefaultRouteSettings", []),
+        ("ThrottlingRateLimit", 2),
+        ("ThrottlingRateLimit", True),
+        ("ThrottlingRateLimit", "1"),
+        ("ThrottlingBurstLimit", 5),
+        ("ThrottlingBurstLimit", 2.0),
+        ("RetentionInDays", 7),
+        ("RetentionInDays", None),
+        ("RetentionInDays", "3"),
+        ("ThrottlingRateLimit", {"Fn::If": ["IsDemo", 2, True]}),
+        ("ThrottlingRateLimit", {"Fn::If": ["Other", 2, 1]}),
+        ("ThrottlingBurstLimit", {"Fn::If": ["IsDemo", 2, 5]}),
+        ("ThrottlingBurstLimit", {"Fn::If": ["IsDemo", 5, 2], "Ref": "override"}),
+        ("RetentionInDays", {"Fn::If": ["IsDemo", 3]}),
+        ("RetentionInDays", {"Fn::If": ["IsDemo", 7, {"Ref": "AWS::NoValue"}]}),
+        ("RouteSettings", {"GET /health": {"ThrottlingRateLimit": 20}}),
+        ("RouteSettings", {"POST /v1/assessments": {"ThrottlingBurstLimit": 10}}),
+        ("RouteSettings", {"Fn::If": ["IsDemo", {}, {}]}),
+        ("RouteSettings", None),
+    ],
+)
+def test_unapproved_dev_setting(key, value):
+    """Reject changed limits, type confusion, malformed expressions and route overrides."""
+    stage, logs, conditions = _processed_limits()
+    if key.startswith("Throttling"):
+        stage["DefaultRouteSettings"][key] = value
+    elif key == "RetentionInDays":
+        logs[key] = value
+    else:
+        stage[key] = value
+    with pytest.raises(ValueError):
+        ship._dev_limits(stage, logs, conditions)
+
+
+@pytest.mark.parametrize(
+    "conditions", [{}, {"IsDemo": {"Fn::Equals": [{"Ref": "Environment"}, "dev"]}}]
+)
+def test_untrusted_processed_condition(conditions):
+    """Never assume the dev branch from a condition name alone."""
+    stage, logs, _ = _processed_limits()
+    with pytest.raises(ValueError, match="expression"):
+        ship._dev_limits(stage, logs, conditions)

@@ -24,6 +24,11 @@ for (const [id, report] of Object.entries(fixtures)) {
   });
 }
 for (const [name, reply, expected] of [
+  [
+    "expired session",
+    () => new Response("Sign in again.", { status: 401 }),
+    /^Error: Your session has expired\. Please sign in again\.$/,
+  ],
   ["denied", () => new Response("Forbidden", { status: 403 }), /Access denied/],
   [
     "quota",
@@ -190,9 +195,38 @@ test("passenger presentation", async (t) => {
     optimizeDeps: { noDiscovery: true },
   });
   t.after(() => server.close());
-  const { AssessmentReport } = await server.ssrLoadModule(
+  const { AssessmentReport, AssessmentView } = await server.ssrLoadModule(
     "/src/fog/Results.tsx",
   );
+  const client = await server.ssrLoadModule("/src/api/backend.ts");
+  const view = (result) =>
+    renderToStaticMarkup(
+      createElement(AssessmentView, { id: "comfortable", result, retry() {} }),
+    );
+  await t.test("expired session replaces the assessment with a manual same-origin sign-in", async (t) => {
+    assert.match(view(fixtures.comfortable), /Connection decision/);
+    const fetch = t.mock.method(globalThis, "fetch", async () =>
+      Response.json(
+        { error: { message: "Untrusted", request_id: "ignored" } },
+        { status: 401, headers: { Location: "https://other.invalid" } },
+      ),
+    );
+    const result = await client.fetchAssessment("comfortable").catch((e) => e);
+    assert.ok(result instanceof client.SessionExpiredError);
+    const html = view(result);
+    assert.match(html, /Your session has expired\. Please sign in again\./);
+    assert.match(html, /href="\/">Sign in again<\/a>/);
+    assert.doesNotMatch(html, /Connection decision|Retry|other\.invalid|Untrusted|ignored/);
+    assert.equal(fetch.mock.callCount(), 1);
+  });
+  for (const status of [403, 429]) {
+    await t.test(`HTTP ${status} keeps retry without a sign-in link`, async (t) => {
+      t.mock.method(globalThis, "fetch", async () => new Response(null, { status }));
+      const result = await client.fetchAssessment("comfortable").catch((e) => e);
+      assert.match(view(result), /Retry/);
+      assert.doesNotMatch(view(result), /Sign in again|session has expired/);
+    });
+  }
   const render = async (t, id, change = () => {}) =>
     renderToStaticMarkup(
       createElement(AssessmentReport, {

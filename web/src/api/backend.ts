@@ -272,6 +272,12 @@ function valid(value: unknown, id: Scenario): value is Report {
     strings(d.warnings)
   );
 }
+export class SessionExpiredError extends Error {
+  constructor() {
+    super("Your session has expired. Please sign in again.");
+  }
+}
+
 async function request(
   path: string,
   init: RequestInit = {},
@@ -295,6 +301,7 @@ async function request(
       cache: "no-store",
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
+    if (res.status === 401) throw new SessionExpiredError();
     const body = await res.json().catch((e) => {
       if (timeout.aborted || signal?.aborted) throw e;
       return null;

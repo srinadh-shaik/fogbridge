@@ -382,7 +382,7 @@ def _inspect(cf, rel: Release, ids: dict) -> dict:
         release.encode(original) == rel.objects[rel.doc["template"]["key"]], "Original differs"
     )
     processed = template("Processed")
-    _resources(processed["Resources"], changes, rel)
+    _resources(processed["Resources"], changes, rel, processed.get("Conditions", {}))
     return {
         "ids": ids,
         "original": original,
@@ -394,7 +394,40 @@ def _inspect(cf, rel: Release, ids: dict) -> dict:
     }
 
 
-def _resources(resources: dict, changes: list, rel: Release) -> None:
+def _dev_limits(stage: dict, logs: dict, conditions: dict) -> None:
+    """Accept resolved dev limits or the exact SAM expressions for the reviewed dev request."""
+    _require(
+        isinstance(stage, dict)
+        and stage.get("StageName") == "$default"
+        and stage.get("AutoDeploy") is True
+        and stage.get("ApiId") == {"Ref": "FogBridgeHttpApi"}
+        and stage.get("RouteSettings", {}) == {},
+        "Invalid stage or unexpected route overrides",
+    )
+    defaults = stage.get("DefaultRouteSettings")
+    _require(isinstance(defaults, dict) and isinstance(logs, dict), "Missing dev settings")
+
+    # _inspect has already matched Environment=dev against the approved request.
+    # Never select a false branch solely on the basis of the condition's name.
+    for key, value, demo, dev in (
+        ("ThrottlingRateLimit", defaults.get("ThrottlingRateLimit"), 2, 1),
+        ("ThrottlingBurstLimit", defaults.get("ThrottlingBurstLimit"), 5, 2),
+        ("RetentionInDays", logs.get("RetentionInDays"), 7, 3),
+    ):
+        if isinstance(value, dict):
+            _require(
+                isinstance(conditions, dict)
+                and conditions.get("IsDemo") == {"Fn::Equals": [{"Ref": "Environment"}, "demo"]}
+                and release.encode(value) == release.encode({"Fn::If": ["IsDemo", demo, dev]}),
+                f"Unexpected dev expression for {key}",
+            )
+        else:
+            # JSON booleans compare equal to integers in Python. Only the rate is a double.
+            numeric = type(value) is int or (key == "ThrottlingRateLimit" and type(value) is float)
+            _require(numeric and value == dev, f"Invalid dev {key}")
+
+
+def _resources(resources: dict, changes: list, rel: Release, conditions: dict) -> None:
     expected = {
         "AssessmentFunction": "AWS::Lambda::Function",
         "AssessmentLogGroup": "AWS::Logs::LogGroup",
@@ -417,7 +450,8 @@ def _resources(resources: dict, changes: list, rel: Release) -> None:
         )
         added[change["LogicalResourceId"]] = change["ResourceType"]
     _require(added == expected, "Unexpected changes")
-    props = {k: r["Properties"] for k, r in resources.items()}
+    props = {k: r.get("Properties") for k, r in resources.items()}
+    _require(all(isinstance(props[k], dict) for k in expected), "Missing resource properties")
     fn = props["AssessmentFunction"]
     _require(
         fn["Code"] == {"S3Bucket": rel.doc["bucket"], "S3Key": rel.doc["zip"]["key"]}
@@ -426,12 +460,8 @@ def _resources(resources: dict, changes: list, rel: Release) -> None:
         and not {"Environment", "Layers", "VpcConfig"} & fn.keys(),
         "Unexpected Lambda",
     )
-    stage = props["FogBridgeHttpApiApiGatewayDefaultStage"]
-    _require(
-        stage["StageName"] == "$default"
-        and stage["AutoDeploy"]
-        and stage["ApiId"] == {"Ref": "FogBridgeHttpApi"},
-        "Invalid stage",
+    _dev_limits(
+        props["FogBridgeHttpApiApiGatewayDefaultStage"], props["AssessmentLogGroup"], conditions
     )
     body = props["FogBridgeHttpApi"]["Body"]
     _require(

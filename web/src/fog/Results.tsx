@@ -1,5 +1,5 @@
 import Brief from "./Brief";
-import { fetchAssessment as assess } from "../api/backend";
+import { fetchAssessment as assess, SessionExpiredError } from "../api/backend";
 import type { BackendAssessment as Report } from "../types/backend";
 import { useState, useEffect } from "react";
 import {
@@ -19,40 +19,55 @@ export default function Results({
   id: Scenario;
   retry: () => void;
 }) {
-  const [data, setData] = useState<Report>(),
-    [error, setError] = useState("");
+  const [result, setResult] = useState<Report | Error>();
   useEffect(() => {
     const c = new AbortController();
     assess(id, c.signal)
-      .then((d) => {
-        if (!c.signal.aborted) setData(d);
+      .then((data) => {
+        if (!c.signal.aborted) setResult(data);
       })
       .catch((cause: unknown) => {
         if (!c.signal.aborted)
-          setError(
+          setResult(
             cause instanceof Error
-              ? cause.message
-              : "Unable to assess this journey.",
+              ? cause
+              : new Error("Unable to assess this journey."),
           );
       });
     return () => c.abort();
   }, [id]);
-  if (error)
+  return <AssessmentView result={result} id={id} retry={retry} />;
+}
+
+export function AssessmentView({
+  result,
+  id,
+  retry,
+}: {
+  result: Report | Error | undefined;
+  id: Scenario;
+  retry: () => void;
+}) {
+  if (result instanceof Error)
     return (
       <div role="alert" className="box">
-        <p>{error}</p>
-        <button className="cta" onClick={retry}>
-          Retry
-        </button>
+        <p>{result.message}</p>
+        {result instanceof SessionExpiredError ? (
+          <a className="cta" href="/">Sign in again</a>
+        ) : (
+          <button className="cta" onClick={retry}>
+            Retry
+          </button>
+        )}
       </div>
     );
-  if (!data)
+  if (!result)
     return (
       <p role="status" className="checking">
         <LoaderCircle className="spinner" /> Checking your connection…
       </p>
     );
-  return <AssessmentReport data={data} id={id} />;
+  return <AssessmentReport data={result} id={id} />;
 }
 
 export function AssessmentReport({ data, id }: { data: Report; id: Scenario }) {
