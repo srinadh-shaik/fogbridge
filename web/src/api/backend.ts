@@ -272,6 +272,12 @@ function valid(value: unknown, id: Scenario): value is Report {
     strings(d.warnings)
   );
 }
+export class SessionExpiredError extends Error {
+  constructor() {
+    super("Your session has expired. Please sign in again.");
+  }
+}
+
 async function request(
   path: string,
   init: RequestInit = {},
@@ -279,11 +285,23 @@ async function request(
 ) {
   const timeout = AbortSignal.timeout(30000);
   try {
+    // CloudFront origin access control needs a payload hash for Lambda URL POSTs.
+    if (import.meta.env?.VITE_DEMO_OAC === "true" && typeof init.body === "string") {
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(init.body),
+      );
+      const hash = Array.from(new Uint8Array(digest), (b) =>
+        b.toString(16).padStart(2, "0"),
+      ).join("");
+      init = { ...init, headers: { ...init.headers, "x-amz-content-sha256": hash } };
+    }
     const res = await fetch(base + path, {
       ...init,
       cache: "no-store",
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
+    if (res.status === 401) throw new SessionExpiredError();
     const body = await res.json().catch((e) => {
       if (timeout.aborted || signal?.aborted) throw e;
       return null;

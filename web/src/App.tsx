@@ -149,6 +149,7 @@ export default function App() {
               Scenarios
             </button>
             <button onClick={() => section("guide")}>How it works</button>
+            {import.meta.env?.VITE_DEMO_OAC === "true" && <a href="/logout">Sign out</a>}
             {research && (
               <button
                 className={
