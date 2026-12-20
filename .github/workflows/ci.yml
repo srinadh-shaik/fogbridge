@@ -2,12 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - ship/srinadh-simulation
   pull_request:
     branches: [main]
 
 jobs:
-  # ── Python unit tests (domain layer) ────────────────────────────────────────
   python-unit-tests:
     name: Python unit tests
     runs-on: ubuntu-latest
@@ -27,7 +28,6 @@ jobs:
       - name: Run unit tests
         run: pytest tests/ -v --tb=short
 
-  # ── Python lint (ruff) ───────────────────────────────────────────────────────
   python-lint:
     name: Python lint
     runs-on: ubuntu-latest
@@ -45,30 +45,19 @@ jobs:
         run: pip install -e ".[lint]"
 
       - name: Lint with ruff
-        run: ruff check backend/ tests/
+        run: ruff check backend/ scripts/ tests/ infra/
 
-  # ── Frontend checks ──────────────────────────────────────────────────────────
-  # This job is a no-op until the Vite scaffold is initialised in web/.
-  # Once web/package.json exists, remove the 'if' condition.
   frontend-checks:
     name: Frontend lint and type-check
     runs-on: ubuntu-latest
 
+    env:
+      VITE_RESEARCH_MODE: "false"
+
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check whether frontend is initialised
-        id: frontend-exists
-        run: |
-          if [ -f web/package.json ]; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            echo "web/package.json not found — skipping frontend checks"
-          fi
-
       - name: Set up Node.js
-        if: steps.frontend-exists.outputs.exists == 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -76,21 +65,25 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - name: Install frontend dependencies
-        if: steps.frontend-exists.outputs.exists == 'true'
         run: npm ci
         working-directory: web
 
       - name: Type-check
-        if: steps.frontend-exists.outputs.exists == 'true'
         run: npm run type-check
         working-directory: web
 
       - name: Lint
-        if: steps.frontend-exists.outputs.exists == 'true'
         run: npm run lint
         working-directory: web
 
-  # ── Secret scanning ──────────────────────────────────────────────────────────
+      - name: Frontend regression tests
+        run: npm test
+        working-directory: web
+
+      - name: Frontend production build
+        run: npm run build
+        working-directory: web
+
   secret-scan:
     permissions:
       contents: read
@@ -101,7 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # full history needed for gitleaks
+          fetch-depth: 0
 
       - name: Run gitleaks
         uses: gitleaks/gitleaks-action@v2
