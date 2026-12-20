@@ -1,0 +1,134 @@
+#fb .jf-ticket .cp .wx {
+  background: #fff;
+  border: 1px solid #e1dcef;
+  border-radius: 18px;
+  padding: 20px;
+  margin: 18px 0;
+  min-width: 0;
+}
+#fb .wx-heading,
+#fb .wx-summary,
+#fb .wx-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#fb .jf-ticket .cp .wx-switch {
+  background: #f2effb;
+  padding: 4px;
+  border-radius: 13px;
+  width: fit-content;
+  margin: 10px 0;
+  gap: 3px;
+}
+#fb .jf-ticket .cp .wx-switch button {
+  font-size: 13px;
+  color: #514b6a;
+  padding: 7px 14px;
+  min-height: 39px;
+}
+#fb .jf-ticket .cp .wx-switch [aria-pressed="true"] {
+  color: #fff;
+  background: #5d2cc6;
+}
+#fb .wx p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #56516b;
+}
+#fb .wx-data {
+  background: linear-gradient(115deg, #eef4ff, #f4f1ff);
+  border-radius: 14px;
+  padding: 16px;
+  margin-top: 12px;
+}
+#fb .wx-data[data-alert="true"] {
+  background: #fff4df;
+  color: #843d09;
+}
+#fb .wx-summary strong {
+  font-size: 18px;
+}
+#fb .wx-summary span {
+  font-size: 13px;
+}
+#fb .wx-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  font-size: 14px;
+  margin: 16px 0;
+}
+#fb .wx-metrics b {
+  display: block;
+  font-size: 23px;
+  letter-spacing: -0.04em;
+}
+#fb .wx-data p:first-letter {
+  text-transform: uppercase;
+}
+#fb .wx-data a {
+  text-decoration: underline;
+}
+@media (max-width: 600px) {
+  #fb .jf-ticket .cp .wx {
+    padding: 12px;
+  }
+  #fb .jf-ticket .cp .wx-switch button {
+    padding: 6px;
+    font-size: 12px;
+    flex: auto;
+  }
+  #fb .wx-metrics {
+    grid-template-columns: 1fr;
+  }
+  #fb .wx-metrics div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #fb .wx-metrics b {
+    font-size: 18px;
+  }
+}
+#fb .jf-ticket .wx-strip {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 14px 0 0;
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: #f4f6fc;
+  color: #414669;
+  font-size: 14px;
+  line-height: 1.55;
+}
+#fb .wx-strip svg {
+  flex: none;
+  margin-top: 3px;
+}
+#fb .jf-ticket .wx-strip[data-alert="true"] {
+  background: #fff3df;
+  color: #783901;
+}
+#fb .wx-strip span {
+  display: block;
+  font-size: 13px;
+}
+#fb .wx-strip a {
+  text-decoration: underline;
+}
+#fb .jf-ticket .wx-strip button {
+  color: #5322ab;
+  font-weight: 700;
+  text-align: left;
+  margin-top: 7px;
+  white-space: normal;
+  cursor: pointer;
+}
+#fb .jf-ticket:focus {
+  outline: 3px solid #885cea;
+  outline-offset: 2px;
+}

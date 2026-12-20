@@ -1,0 +1,101 @@
+#fb .jf .sp-field {
+  position: relative;
+  min-width: 0;
+  padding: 0 8px;
+}
+#fb .jf .jf-fields .sp-field label {
+  padding: 0;
+  border: 0;
+}
+#fb .jf .sp-field:focus-within {
+  z-index: 10;
+}
+#fb .jf .sp-field input {
+  cursor: text;
+}
+#fb .jf .sp-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  width: min(336px, 84vw);
+  max-height: 275px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: white;
+  padding: 6px;
+  border: 1px solid #ded6f7;
+  border-radius: 16px;
+  box-shadow: 0 16px 38px #27105f22;
+}
+#fb .jf .sp-menu [role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  gap: 8px;
+  padding: 11px 10px;
+  border-radius: 11px;
+  font-size: 14px;
+}
+#fb .jf .sp-menu [role="option"] > div {
+  min-width: 0;
+}
+#fb .jf .sp-menu [role="option"]:hover,
+#fb .jf .sp-menu [aria-selected="true"] {
+  background: #f0ebff;
+}
+#fb .jf .sp-menu strong {
+  background: #f1edff;
+  color: #5727b7;
+  font-size: 13px;
+  padding: 5px 9px;
+  border-radius: 8px;
+}
+#fb .jf .sp-menu small {
+  white-space: normal;
+  display: block;
+  font-size: 12px;
+}
+#fb .jf .sp-empty {
+  padding: 14px;
+}
+#fb .jf .sp-tools {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 4px;
+  color: #5f2eb3;
+  font-size: 13px;
+}
+#fb .jf .sp-tools button {
+  min-height: 36px;
+}
+#fb .jf .sp-credit {
+  margin: 8px 6px;
+}
+#fb .jf .sp-credit a {
+  text-decoration: underline;
+}
+@media (max-width: 1100px) {
+  #fb .jf .sp-field {
+    padding: 0;
+  }
+  #fb .jf .sp-field:nth-child(3) .sp-menu {
+    left: auto;
+    right: 0;
+  }
+}
+@media (max-width: 770px) {
+  #fb .jf .sp-field:nth-child(2) .sp-menu {
+    left: auto;
+    right: 0;
+  }
+  #fb .jf .sp-field:nth-child(3) .sp-menu {
+    left: 0;
+    right: auto;
+  }
+  #fb .jf .sp-menu {
+    width: min(315px, 79vw);
+  }
+}
