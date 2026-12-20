@@ -8,14 +8,20 @@
       "Resource": "arn:aws:apigateway:<region>::/apis/<api-id>",
       "Condition": {
         "StringEquals": {"aws:RequestedRegion": "<region>"},
-        "ForAllValues:StringEquals": {"apigateway:Request/RouteAuthorizationType": "AWS_IAM"},
-        "Null": {"apigateway:Request/RouteAuthorizationType": "false"}
+        "ForAllValues:StringEquals": {
+          "apigateway:Request/RouteAuthorizationType": "AWS_IAM",
+          "apigateway:Resource/RouteAuthorizationType": "AWS_IAM"
+        },
+        "Null": {
+          "apigateway:Request/RouteAuthorizationType": "false",
+          "apigateway:Resource/RouteAuthorizationType": "false"
+        }
       }
     },
     {
-      "Sid": "ManageApiAndDefaultStage",
+      "Sid": "ReadOrDeleteApiAndDefaultStage",
       "Effect": "Allow",
-      "Action": ["apigateway:GET", "apigateway:PATCH", "apigateway:DELETE"],
+      "Action": ["apigateway:GET", "apigateway:DELETE"],
       "Resource": [
         "arn:aws:apigateway:<region>::/apis/<api-id>",
         "arn:aws:apigateway:<region>::/apis/<api-id>/stages/$default"
@@ -23,20 +29,10 @@
       "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
     },
     {
-      "Sid": "RestoreStage",
+      "Sid": "UpdateDefaultStage",
       "Effect": "Allow",
-      "Action": "apigateway:POST",
-      "Resource": "arn:aws:apigateway:<region>::/apis/<api-id>/stages",
-      "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
-    },
-    {
-      "Sid": "ReconcileApiAndStageTags",
-      "Effect": "Allow",
-      "Action": ["apigateway:GET", "apigateway:POST", "apigateway:DELETE"],
-      "Resource": [
-        "arn:aws:apigateway:<region>::/tags/arn%3Aaws%3Aapigateway%3A<region>%3A%3A%2Fapis%2F<api-id>",
-        "arn:aws:apigateway:<region>::/tags/arn%3Aaws%3Aapigateway%3A<region>%3A%3A%2Fapis%2F<api-id>%2Fstages%2F%24default"
-      ],
+      "Action": "apigateway:PATCH",
+      "Resource": "arn:aws:apigateway:<region>::/apis/<api-id>/stages/$default",
       "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
     }
   ]
