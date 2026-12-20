@@ -1,0 +1,167 @@
+#fb .history form {
+  margin-top: 22px;
+}
+#fb .history fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: end;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+#fb .history label {
+  flex: 1;
+  min-width: 125px;
+}
+#fb .history :is(input, select) {
+  display: block;
+  border: 1px solid #cac4db;
+  border-radius: 12px;
+  margin: 6px 0 0;
+  padding: 10px;
+  font-size: 16px;
+  height: 48px;
+}
+#fb .history .cta {
+  min-height: 48px;
+}
+#fb .history .status {
+  background: #25194f;
+  color: white;
+}
+#fb .history .status p {
+  color: #ebe2ff;
+}
+#fb .history table {
+  width: 100%;
+  margin: 16px 0;
+  text-align: center;
+  border-collapse: collapse;
+  font-size: clamp(11px, 2vw, 15px);
+}
+#fb .history :is(td, th) {
+  padding: 9px 1px;
+  border-bottom: 1px solid #eee;
+}
+#fb .matched {
+  background: #f1ecff;
+}
+#fb .historyBar {
+  display: flex;
+  background: #eee;
+  margin-top: 16px;
+}
+#fb .historyBar i {
+  background: #128270;
+  border-radius: 0;
+  height: 12px;
+}
+#fb .historyBar i + i {
+  background: #da5270;
+}
+#fb .history .status {
+  background:
+    radial-gradient(circle at 100% 0, #7040c5, transparent 65%), #211840;
+}
+#fb .history .status h2 {
+  font-size: clamp(32px, 4vw, 54px);
+  color: white;
+}
+#fb .history .keys {
+  display: flex;
+  gap: 20px;
+  color: #7144dc;
+  margin: 18px 0;
+}
+#fb .history .keys b + b {
+  color: #008571;
+}
+#fb .historyBar {
+  height: 12px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+#fb .history .count b {
+  display: inline-block;
+  color: #087463;
+  width: 44px;
+  font-size: 19px;
+}
+#fb .history .count + .count b {
+  color: #ba3351;
+}
+#fb .history .count:last-child b {
+  color: #535270;
+}
+#fb .history .box select {
+  margin: 6px 0 0;
+  height: 48px;
+  text-overflow: ellipsis;
+}
+#fb .history label:has(select) {
+  flex: 1.7;
+  min-width: 195px;
+}
+#fb .history label input {
+  width: 100%;
+}
+@media (max-width: 660px) {
+  #fb .history label,
+  #fb .history label:has(select),
+  #fb .history .cta {
+    flex: 1 1 100%;
+  }
+}
+#fb .history .evidenceTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#fb .history .evidencePill {
+  padding: 7px 12px;
+  border-radius: 100px;
+  background: #eeebf8;
+  color: #4e387d;
+  font-weight: 700;
+  font-size: 13px;
+}
+#fb .history .evidencePill.high {
+  background: #e0f4ed;
+  color: #075e4e;
+}
+#fb .history .evidencePill.low,
+#fb .history .evidencePill.insufficient {
+  background: #fff0d8;
+  color: #79480b;
+}
+#fb .history .evidenceGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+#fb .history .evidenceGrid div {
+  background: #f6f4fa;
+  padding: 14px;
+  border-radius: 12px;
+}
+#fb .history .evidenceGrid strong {
+  display: block;
+  font-size: 18px;
+  margin-top: 6px;
+}
+@media (max-width: 660px) {
+  #fb .history .evidenceGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+#fb .connection-estimate fieldset { margin: 18px 0 10px; }
+#fb .connection-estimate input { width: 100%; }
+#fb .connection-output { margin: 18px 0; padding: 20px; border-radius: 16px; background: #f1ecff; color: #25194f; }
+#fb .connection-output h3 { font-size: clamp(22px, 4vw, 32px); }

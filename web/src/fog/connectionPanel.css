@@ -1,0 +1,291 @@
+#fb .jf-ticket .cp {
+  grid-column: 1/-1;
+  border-top: 1px solid #ded9ed;
+  background: linear-gradient(130deg, #f7f5ff, #fdfcff);
+  padding: 24px 28px;
+  color: #21183b;
+  min-width: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #fb .jf-ticket .cp {
+    animation: cpReveal 0.28s ease-out;
+  }
+  @keyframes cpReveal {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+}
+#fb .jf-ticket .cp .cp-top,
+#fb .jf-ticket .cp label,
+#fb .jf-ticket .cp-scale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#fb .jf-ticket .cp-top h3 {
+  font-size: 21px;
+}
+#fb .jf-ticket .cp button {
+  background: none;
+  box-shadow: none;
+  color: #5b34ac;
+  min-height: 40px;
+  padding: 7px 10px;
+  font-size: 14px;
+  gap: 6px;
+}
+#fb .jf-ticket .cp button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+#fb .jf-ticket .cp-grid {
+  display: grid;
+  grid-template-columns: 0.9fr 1.15fr;
+  gap: 30px;
+  margin: 15px 0;
+}
+#fb .jf-ticket .cp-controls {
+  align-self: center;
+  min-width: 0;
+}
+#fb .jf-ticket .cp-modes,
+#fb .jf-ticket .cp-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#fb .jf-ticket .cp-modes {
+  padding: 4px;
+  background: #ebe7f7;
+  border-radius: 14px;
+}
+#fb .jf-ticket .cp-modes button {
+  color: #56506e;
+}
+#fb .jf-ticket .cp-modes [aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 2px 8px #25144818;
+  color: #5623bb;
+}
+#fb .jf-ticket .cp label {
+  font-weight: 700;
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+#fb .jf-ticket .cp label span {
+  white-space: nowrap;
+}
+#fb .jf-ticket .cp input[type="number"] {
+  width: 86px;
+  padding: 6px 8px;
+  background: white;
+  color: #5927ba;
+  font-size: 18px;
+  border-radius: 10px;
+  border: 1px solid #d6ccec;
+  font-weight: 800;
+}
+#fb .jf-ticket .cp-presets {
+  grid-template-columns: repeat(4, 1fr);
+}
+#fb .jf-ticket .cp-presets button {
+  padding: 5px 2px;
+  background: white;
+  border: 1px solid #ded9ec;
+  color: #3f3857;
+}
+#fb .jf-ticket .cp-presets [aria-pressed="true"],
+#fb .jf-ticket .cp .cp-run,
+#fb .jf-ticket .cp-later button {
+  background: #6330cb;
+  color: white;
+  border-color: #6330cb;
+}
+#fb .jf-ticket .cp .cp-run {
+  width: 100%;
+  margin: 14px 0;
+}
+#fb .jf-ticket .cp input[type="range"] {
+  width: 100%;
+  accent-color: #6531d0;
+  margin: 16px 0 0;
+  min-height: 24px;
+}
+#fb .jf-ticket .cp-scale {
+  color: #635e77;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+#fb .jf-ticket .cp-controls p,
+#fb .jf-ticket .cp .cp-note {
+  font-size: 14px;
+  color: #625c76;
+  line-height: 1.6;
+}
+#fb .jf-ticket .cp-result {
+  --ink: #5827ae;
+  --bg: #f2ecff;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 22px;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, white);
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+}
+#fb .jf-ticket .cp-result[data-tone="green"] {
+  --ink: #08664f;
+  --bg: #e8faf3;
+}
+#fb .jf-ticket .cp-result[data-tone="red"] {
+  --ink: #ab2849;
+  --bg: #fff0f3;
+}
+#fb .jf-ticket .cp-result[data-tone="amber"] {
+  --ink: #914208;
+  --bg: #fff6e3;
+}
+#fb .jf-ticket .cp-number {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(26px, 2.6vw, 37px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.25;
+}
+#fb .jf-ticket .cp-result p {
+  font-size: 15px;
+  margin-top: 6px;
+}
+#fb .jf-ticket .cp-path {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  position: relative;
+  padding: 16px 4px;
+  background: #ffffffcc;
+  border-radius: 14px;
+}
+#fb .jf-ticket .cp-path:before {
+  content: "";
+  position: absolute;
+  left: 17%;
+  right: 17%;
+  top: 26px;
+  border-top: 2px dotted currentColor;
+  opacity: 0.42;
+}
+#fb .jf-ticket .cp-path > div {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  align-content: start;
+  gap: 3px;
+  font-size: 13px;
+  color: #534e64;
+}
+#fb .jf-ticket .cp-path svg {
+  color: var(--ink);
+  box-sizing: content-box;
+  padding: 0 8px;
+  position: relative;
+  background: white;
+}
+#fb .jf-ticket .cp-path strong {
+  font-size: 23px;
+  color: #191532;
+}
+#fb .jf-ticket .cp-later {
+  border-top: 1px solid #ded9ec;
+  padding: 14px 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#fb .jf-ticket .cp-later [role="status"] {
+  width: 100%;
+}
+#fb .jf-ticket .cp-option {
+  background: white;
+  padding: 12px;
+  margin-top: 6px;
+  border-radius: 10px;
+}
+#fb .jf-ticket .cp-option b {
+  margin-right: 15px;
+}
+@media (max-width: 950px) {
+  #fb .jf-ticket .cp-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+@media (max-width: 540px) {
+  #fb .jf-ticket .cp {
+    padding: 16px 12px;
+  }
+  #fb .jf-ticket .cp-top h3 {
+    font-size: 17px;
+  }
+  #fb .jf-ticket .cp button {
+    font-size: 12px;
+    padding: 5px 2px;
+  }
+  #fb .jf-ticket .cp-result {
+    padding: 14px;
+  }
+  #fb .jf-ticket .cp-path {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 14px 8px;
+  }
+  #fb .jf-ticket .cp-path:before {
+    display: none;
+  }
+  #fb .jf-ticket .cp-path > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    font-size: 12px;
+  }
+  #fb .jf-ticket .cp-path svg {
+    padding: 0;
+  }
+  #fb .jf-ticket .cp-path strong {
+    font-size: 17px;
+  }
+  #fb .jf-ticket .cp-path span:last-child {
+    white-space: nowrap;
+  }
+  #fb .jf-ticket .cp-later button {
+    padding: 8px 14px;
+  }
+}
+#fb .jf-ticket .cp-controls label {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  display: flex;
+}
+#fb .jf-ticket .cp-controls label span {
+  flex-shrink: 0;
+}
+#fb .jf-ticket .cp-presets button {
+  white-space: nowrap;
+  font-size: clamp(11px, 2.9vw, 14px);
+}
+@media (max-width: 540px) {
+  #fb .jf-ticket .cp .cp-controls label {
+    display: block;
+  }
+  #fb .jf-ticket .cp .cp-controls label span {
+    display: block;
+    margin-top: 6px;
+  }
+}

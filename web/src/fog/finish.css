@@ -1,0 +1,32 @@
+#fb .brief{border:1px solid var(--edge);background:linear-gradient(120deg,var(--wash),white);color:#201e38;padding:clamp(18px,3vw,30px)}
+#fb .brief.clear{--ink:#086955;--wash:#e3faf2;--edge:#b7e7d7}
+#fb .brief.stop{--ink:#a31d41;--wash:#ffeff3;--edge:#f5c3ce}
+#fb .brief.caution{--ink:#86460a;--wash:#fff6df;--edge:#ecd5aa}
+#fb .briefTop,#fb .briefTop strong,#fb .briefLinks,#fb .savedTrips,#fb .researchDoor,#fb .briefTop button{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#fb .briefTop,#fb .researchDoor{justify-content:space-between}
+#fb .briefTop strong,#fb .brief h2{color:var(--ink)}
+#fb .brief h2{font-size:clamp(26px,3vw,38px);letter-spacing:-.045em;line-height:1.13;margin:20px 0 10px}
+#fb .briefMetric{font-size:18px;line-height:1.4}
+#fb .brief p,#fb .trust p,#fb .researchDoor p,#fb .compareTrips p{color:#4e4a64;font-size:15px;line-height:1.55;margin:8px 0}
+#fb .briefNext{margin-top:20px;background:#ffffffcf;border-radius:14px;padding:16px;border:1px solid var(--edge)}
+#fb .briefLinks a,#fb .compareGrid button{color:#5832ae;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:7px 0}
+#fb .briefTop button,#fb .savedTrips button{background:white;color:#502b9d;padding:10px 14px;border:1px solid #dcd3f2;border-radius:12px;font-size:14px;font-weight:700}
+#fb .brief textarea{width:100%;min-height:10em}
+#fb #later,#fb #updates{scroll-margin-top:95px}
+#fb .researchDoor,#fb .compareTrips{border:1px solid #dfdaf2;background:linear-gradient(110deg,#fff,#f0ecff);padding:22px;border-radius:20px}
+#fb .researchDoor>div{flex:1 1 300px}
+#fb .researchDoor h2{font-size:23px}
+#fb .trust{padding-block:26px;border-top:1px solid #dedbe8}
+#fb .trust summary,#fb .compareTrips summary{cursor:pointer;font-weight:700;color:#5832ae;padding:8px 0}
+#fb .savedTrips{margin:12px 0;font-size:14px}
+#fb .compareTrips{margin:16px 0}
+#fb .comparePick{max-height:155px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:6px;padding:5px}
+#fb .comparePick label{display:flex;align-items:center;gap:10px;background:white;border-radius:10px;padding:10px;font-size:14px;cursor:pointer}
+#fb .comparePick input{width:18px;height:18px;margin:0;accent-color:#673bc8;flex:none;appearance:auto}
+#fb .compareGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+#fb .compareGrid>div{background:white;padding:16px;border-radius:14px;margin-top:14px;overflow-wrap:anywhere}
+#fb .compareGrid strong{color:#493294;font-size:18px}
+#fb .checking{padding:30px;background:white;border-radius:16px;display:flex;gap:14px}
+#fb :is(button,a,summary,select,input):focus-visible{outline:3px solid #8451ea;outline-offset:3px;box-shadow:0 0 0 3px white}
+@media(prefers-reduced-motion:reduce){#fb *,#fb *::before,#fb *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:560px){#fb .compareTrips{padding:13px}#fb .researchDoor .cta{width:100%}#fb .briefLinks a{padding-block:12px}#fb .briefTop button{min-height:44px}}
