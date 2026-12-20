@@ -1,0 +1,76 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadPublishedArtifacts",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::<bucket>/<prefix>templates/<template-sha256>.json",
+        "arn:aws:s3:::<bucket>/<prefix>code/<zip-sha256>.zip"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "<region>",
+          "s3:ResourceAccount": "<account>"
+        },
+        "Bool": {"aws:SecureTransport": "true"}
+      }
+    },
+    {
+      "Sid": "PrepareReviewedTemplate",
+      "Effect": "Allow",
+      "Action": "cloudformation:CreateChangeSet",
+      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/<stack>/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "<region>",
+          "cloudformation:ChangeSetName": "<stack>-<template-sha256>",
+          "cloudformation:TemplateUrl": "https://<bucket>.s3.<region>.amazonaws.com/<prefix>templates/<template-sha256>.json"
+        },
+        "ArnEquals": {
+          "cloudformation:RoleArn": "arn:aws:iam::<account>:role/FogBridge-Dev-CloudFormationExecution"
+        },
+        "Bool": {"cloudformation:DisableValidation": "false"}
+      }
+    },
+    {
+      "Sid": "UseSamTransform",
+      "Effect": "Allow",
+      "Action": "cloudformation:CreateChangeSet",
+      "Resource": "arn:aws:cloudformation:<region>:aws:transform/Serverless-2016-10-31",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
+    },
+    {
+      "Sid": "InspectPreparedChangeSet",
+      "Effect": "Allow",
+      "Action": "cloudformation:DescribeChangeSet",
+      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/<stack>/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "<region>",
+          "cloudformation:ChangeSetName": "<stack>-<template-sha256>"
+        }
+      }
+    },
+    {
+      "Sid": "CheckStackStatus",
+      "Effect": "Allow",
+      "Action": "cloudformation:DescribeStacks",
+      "Resource": "arn:aws:cloudformation:<region>:<account>:stack/<stack>/*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
+    },
+    {
+      "Sid": "PassCloudFormationRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::<account>:role/FogBridge-Dev-CloudFormationExecution",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "<region>",
+          "iam:PassedToService": "cloudformation.amazonaws.com"
+        }
+      }
+    }
+  ]
+}

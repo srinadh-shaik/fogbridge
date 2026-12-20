@@ -10,6 +10,8 @@ can read it with Python's standard `json` module.
 internet reachable. An endpoint URL or an approved browser origin grants no
 invocation rights. See the [dev execution policy review](gateway-policy.md)
 for proposed permissions, limitations and deployment prerequisites.
+The separate [developer preparation proposal](developer-deployment-policy.md)
+covers artifact reads and change-set preparation only. AWS use remains blocked.
 
 | Route | Behavior |
 | --- | --- |
