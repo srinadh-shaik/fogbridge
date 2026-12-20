@@ -1,3 +1,4 @@
+import Brief from "./Brief";
 import { fetchAssessment as assess } from "../api/backend";
 import type { BackendAssessment as Report } from "../types/backend";
 import { useState, useEffect } from "react";
@@ -47,7 +48,7 @@ export default function Results({
     );
   if (!data)
     return (
-      <p role="status">
+      <p role="status" className="checking">
         <LoaderCircle className="spinner" /> Checking your connection…
       </p>
     );
@@ -59,42 +60,17 @@ export default function Results({
     weather: w,
     data_quality: q,
   } = data;
-  const m = c.remaining_margin_minutes,
-    blocked = c.feasibility === "OPERATIONALLY_BLOCKED",
-    verify = c.feasibility === "VERIFICATION_REQUIRED";
-  const tone =
-    blocked || c.risk_level === "critical"
-      ? "bad"
-      : verify || c.risk_level !== "low"
-        ? "watch"
-        : "good";
+  const m = c.remaining_margin_minutes;
   const p = h.paired;
   return (
     <>
       <div className="over">
-        Passenger simulation · {time(data.observed_at)} IST
+        Fictional journey · No live tracking · {time(data.observed_at)} IST
       </div>
       <h1>{cases[id]}</h1>
       <div className="grid2">
         <div>
-          <section className={"box status " + tone} aria-live="polite">
-            <strong>
-              {clean(c.feasibility)} ·{" "}
-              {c.risk_level ? clean(c.risk_level) + " risk" : "Risk unknown"}
-            </strong>
-            <h2>
-              {blocked
-                ? "Connection blocked"
-                : verify
-                  ? "Verify before travelling"
-                  : m == null
-                    ? "Timing unavailable"
-                    : m === 0
-                      ? "No time to spare"
-                      : Math.abs(m) + " min " + (m < 0 ? "short" : "to spare")}
-            </h2>
-            <p>{c.explanation}</p>
-          </section>
+          <Brief data={data} title={cases[id]} />
           <section className="box">
             <h3>
               <TrainFront /> Change at Birpur Jn · {j.transfer_station}
@@ -103,7 +79,7 @@ export default function Results({
               <div>
                 <b>Arrival · {time(j.incoming?.arrival_estimated_at)}</b>
                 <p>
-                  Train {j.incoming?.train ?? "unresolved"} from Ashapur ·
+                  Train {j.incoming?.train ?? "unconfirmed"} from Ashapur ·
                   Scheduled {time(j.incoming?.arrival_scheduled_at)}
                 </p>
               </div>
@@ -122,18 +98,18 @@ export default function Results({
               </div>
             </div>
             <div className="strip">
-              Scheduled margin <b>{mins(c.scheduled_margin_minutes)}</b>{" "}
-              Remaining <b>{mins(m)}</b>
+              Planned spare time <b>{mins(c.scheduled_margin_minutes)}</b>{" "}
+              Estimated spare time <b>{mins(m)}</b>
             </div>
             <small>
               Fictional station names for AAAA → BBBB → CCCC. Times in IST.
             </small>
           </section>
           <section className="box">
-            <h3>
+            <h3 id="later">
               <Signpost /> Alternative trains
             </h3>
-            <p>{clean(r.status)}</p>
+            <p>{r.status==="NOT_NEEDED"?"No change of train is suggested.":r.status==="REPLAN_FROM_ORIGIN"?"Look for a different first train.":r.status==="NO_ELIGIBLE_ALTERNATIVES"?"No suitable departures found.":"Times are simulated. Seat availability is unknown."}</p>
             {[r.recommended, r.requires_verification].map((group, i) =>
               group.map((t) => (
                 <article
@@ -165,7 +141,7 @@ export default function Results({
         </div>
         <div>
           <section className="box">
-            <h3>
+            <h3 id="updates">
               <TriangleAlert /> Service updates
             </h3>
             {Object.entries(data.disruptions).map(([leg, v]) => (
@@ -225,7 +201,8 @@ export default function Results({
             <p>{h.advisory}</p>
           </section>
           <details className="box">
-            <summary>Data quality and sources</summary>
+            <summary>Where these results come from</summary>
+            <p>FogBridge uses a fictional timetable and simulated updates for this example. Check official railway information before travelling.</p>
             <p>Timing basis · {clean(c.timing_basis)}</p>
             {[
               q.timetable_resolved,

@@ -1,3 +1,4 @@
+import { Compare, Favourites } from "./Shortlist";
 import { JourneyWeather } from "./WeatherAdvisory";
 import ConnectionPanel from "./ConnectionPanel";
 import "./autoRoutes.css";
@@ -346,6 +347,9 @@ export default function JourneyFinder({ names: known, read }: Props) {
     );
   return (
     <>
+      <Favourites current={{fields,auto}} busy={busy} canSave={!!result?.options.length} restore={item=>{
+        setFields(item.fields);setAuto(item.auto);setVia("");setResult(undefined);setError("");
+      }}/>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -560,6 +564,7 @@ export default function JourneyFinder({ names: known, read }: Props) {
                   : "Try another date or station. Some dates have limited records."}
             </p>
           )}
+          <Compare key={via} options={options} names={names}/>
           {options.map((t) => (
             <Ticket
               key={JSON.stringify(t)}

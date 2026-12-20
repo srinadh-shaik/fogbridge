@@ -32,6 +32,7 @@ import Results from "./fog/Results";
 import { cases, names, routes, type Scenario } from "./fog/model";
 import "./fog/style.css";
 import "./fog/passenger.css";
+import "./fog/finish.css";
 
 const History = research ? lazy(() => import("./fog/History")) : null;
 const Simulator = research ? lazy(() => import("./fog/Simulator")) : null;
@@ -203,8 +204,7 @@ export default function App() {
                   Will you make your <em>connection?</em>
                 </h1>
                 <p>
-                  Explore a train change, check disruptions and compare later
-                  departures.
+                  See how much time you have to change trains and what to do if you’re late.
                 </p>
                 <div className="planner">
                   {[MapPin, GitFork, TrainFront].map((Icon, i) => (
@@ -223,8 +223,7 @@ export default function App() {
                   </button>
                 </div>
                 <small>
-                  Fictional route · Choose a scenario to try a different
-                  situation.
+                  Fictional journey · Pick a scenario to see what changes.
                 </small>
               </div>
             </section>
@@ -258,6 +257,10 @@ export default function App() {
                 })}
               </div>
             </section>
+            {research && <section className="wrap researchDoor">
+              <div><h2>Looking for a real route?</h2><p>Explore recorded journeys by station and compare up to three connections. Past schedules only.</p></div>
+              <button className="cta" onClick={()=>go("history")}>Explore past journeys <ArrowRight size={18}/></button>
+            </section>}
             <section className="wrap guide" id="guide">
               <div>
                 <h2>How it works</h2>
@@ -324,6 +327,10 @@ export default function App() {
           </main>
         )}
       </Suspense>
+      <details className="wrap trust"><summary>About FogBridge · Data and privacy</summary>
+        <p>FogBridge is an independent research project. Passenger examples use simulated train times, disruptions and weather. This site cannot book tickets or confirm live departures.</p>
+        {research && <p>Research uses past railway records. Saved searches and recent stations stay in this browser. Weather lookups may send station coordinates and dates to Open-Meteo. Estimates can be wrong.</p>}
+        </details>
       <footer>
         <div className="wrap row">
           <strong>FogBridge</strong>
