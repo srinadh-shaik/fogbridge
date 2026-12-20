@@ -13,6 +13,7 @@ for (const [id, report] of Object.entries(fixtures)) {
     t.mock.method(globalThis, "fetch", async (url, init) => {
       assert.equal(url, "/api/v1/assessments");
       assert.equal(init.method, "POST");
+      assert.equal(new Headers(init.headers).has("x-amz-content-sha256"), false);
       assert.deepEqual(JSON.parse(init.body), {
         mode: "simulation",
         scenario: id,
@@ -241,4 +242,28 @@ test("passenger presentation", async (t) => {
       /Forecast unavailable/,
     );
   });
+});
+
+test("hosted build hashes exactly the body sent to CloudFront", async (t) => {
+  const { createHash } = await import("node:crypto");
+  const { createServer } = await import("vite");
+  const vite = await createServer({
+    configFile: false,
+    root: fileURLToPath(new URL("../", import.meta.url)),
+    define: { "import.meta.env.VITE_DEMO_OAC": JSON.stringify("true") },
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
+  t.after(() => vite.close());
+  const hosted = await vite.ssrLoadModule("/src/api/backend.ts");
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, "/api/v1/assessments");
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get("x-amz-content-sha256"),
+      createHash("sha256").update(init.body).digest("hex"));
+    assert.equal(headers.has("authorization"), false);
+    assert.equal(headers.has("x-amz-security-token"), false);
+    return Response.json(fixtures.tight);
+  });
+  assert.deepEqual(await hosted.fetchAssessment("tight"), fixtures.tight);
 });

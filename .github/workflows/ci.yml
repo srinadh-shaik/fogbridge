@@ -22,10 +22,10 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev]" -r infra/demo/requirements.txt
 
       - name: Run unit tests
-        run: pytest tests/ -v --tb=short
+        run: python -m pytest tests/ -v --tb=short
 
   # ── Python lint (ruff) ───────────────────────────────────────────────────────
   python-lint:
@@ -45,7 +45,7 @@ jobs:
         run: pip install -e ".[lint]"
 
       - name: Lint with ruff
-        run: ruff check backend/ tests/
+        run: ruff check backend/ tests/ infra/
 
   # ── Frontend checks ──────────────────────────────────────────────────────────
   # This job is a no-op until the Vite scaffold is initialised in web/.
@@ -88,6 +88,11 @@ jobs:
       - name: Lint
         if: steps.frontend-exists.outputs.exists == 'true'
         run: npm run lint
+        working-directory: web
+
+      - name: Passenger tests
+        if: steps.frontend-exists.outputs.exists == 'true'
+        run: npm test
         working-directory: web
 
   # ── Secret scanning ──────────────────────────────────────────────────────────
