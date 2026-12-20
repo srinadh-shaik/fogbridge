@@ -1,0 +1,62 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ImportIamProtectedApi",
+      "Effect": "Allow",
+      "Action": ["apigateway:POST", "apigateway:PUT"],
+      "Resource": "arn:aws:apigateway:<region>::/apis",
+      "Condition": {
+        "StringEquals": {"aws:RequestedRegion": "<region>"},
+        "ForAllValues:StringEquals": {"apigateway:Request/RouteAuthorizationType": "AWS_IAM"},
+        "Null": {"apigateway:Request/RouteAuthorizationType": "false"}
+      }
+    },
+    {
+      "Sid": "ReadProvisionedResources",
+      "Effect": "Allow",
+      "Action": "apigateway:GET",
+      "Resource": [
+        "arn:aws:apigateway:<region>::/apis/??????????",
+        "arn:aws:apigateway:<region>::/apis/??????????/stages/$default"
+      ],
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
+    },
+    {
+      "Sid": "TagOrRollBackNamedApi",
+      "Effect": "Allow",
+      "Action": ["apigateway:PATCH", "apigateway:DELETE"],
+      "Resource": "arn:aws:apigateway:<region>::/apis/??????????",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "<region>",
+          "apigateway:Resource/ApiName": "fogbridge-dev"
+        }
+      }
+    },
+    {
+      "Sid": "CreateStage",
+      "Effect": "Allow",
+      "Action": "apigateway:POST",
+      "Resource": "arn:aws:apigateway:<region>::/apis/??????????/stages",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
+    },
+    {
+      "Sid": "ConfigureOrRollBackDefaultStage",
+      "Effect": "Allow",
+      "Action": ["apigateway:PATCH", "apigateway:DELETE"],
+      "Resource": "arn:aws:apigateway:<region>::/apis/??????????/stages/$default",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
+    },
+    {
+      "Sid": "ReconcileApiAndStageTags",
+      "Effect": "Allow",
+      "Action": ["apigateway:GET", "apigateway:POST", "apigateway:DELETE"],
+      "Resource": [
+        "arn:aws:apigateway:<region>::/tags/arn%3Aaws%3Aapigateway%3A<region>%3A%3A%2Fapis%2F??????????",
+        "arn:aws:apigateway:<region>::/tags/arn%3Aaws%3Aapigateway%3A<region>%3A%3A%2Fapis%2F??????????%2Fstages%2F%24default"
+      ],
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
+    }
+  ]
+}
