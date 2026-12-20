@@ -118,6 +118,17 @@ def test_no_credential_inputs_or_embedded_keys() -> None:
     inspect(_TEMPLATE)
 
 
+def test_iam_is_unconditional_for_all_routes() -> None:
+    """Both environments inherit IAM, with no event or inline security overrides."""
+    auth = _API["Auth"]
+    assert set(auth) == {"EnableIamAuthorizer", "DefaultAuthorizer"}
+    assert auth["EnableIamAuthorizer"] is True
+    assert auth["DefaultAuthorizer"] == "AWS_IAM"
+    assert set(_API["DefinitionBody"]) == {"openapi", "info", "paths"}
+    for event in _FUNCTION["Events"].values():
+        assert "Auth" not in event["Properties"]
+
+
 def test_http_api_integrations() -> None:
     """Only the two native v2 events may contribute integrations to the inline definition."""
     assert _API["StageName"] == "$default"
@@ -197,7 +208,13 @@ def test_environment_settings(
     cors = _API["CorsConfiguration"]
     assert [selected(item) for item in cors["AllowOrigins"]] == [origin]
     assert set(cors["AllowMethods"]) == {"GET", "POST"}
-    assert cors["AllowHeaders"] == ["Content-Type"]
+    assert {name.lower() for name in cors["AllowHeaders"]} == {
+        "content-type",
+        "authorization",
+        "x-amz-date",
+        "x-amz-security-token",
+        "x-amz-content-sha256",
+    }
     assert cors["AllowCredentials"] is False and cors["MaxAge"] == 300
     assert "RouteSettings" not in _API
     settings = _API["DefaultRouteSettings"]
@@ -231,6 +248,21 @@ def test_default_stage_outputs() -> None:
         "FunctionName": {"Ref": "AssessmentFunction"},
         "LogGroupName": {"Ref": "AssessmentLogGroup"},
     }
+
+
+def test_packaged_handler_ignores_iam_metadata(tmp_path: Path) -> None:
+    """Gateway identity must neither leak into responses nor enable provider execution."""
+    root = _project(tmp_path)
+    _build(root)
+    events = [_event("GET", "/health"), _event(), _event(body=json.dumps(LIVE))]
+    expected = [handler(event, None) for event in events]
+    for event in events:
+        event["requestContext"]["authorizer"] = {"iam": {"userId": "pax_anon_test"}}
+        event["headers"]["authorization"] = "tok_anon_signature"
+        event["headers"]["x-amz-security-token"] = "tok_anon_session"
+    responses = _invoke(root / "infra" / _FUNCTION["CodeUri"], events)
+    assert responses == expected
+    _check(responses[-1], 503, "LIVE_DISABLED")
 
 
 def test_runtime_artifact(tmp_path: Path) -> None:

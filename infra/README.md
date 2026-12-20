@@ -6,13 +6,18 @@ HTTP API, one Python 3.12 Lambda function and its CloudWatch log group. The temp
 uses JSON-compatible YAML and long-form CloudFormation intrinsics so offline tests
 can read it with Python's standard `json` module.
 
-**Both routes would be publicly callable if deployed.** No authorizer is configured.
-Gateway-managed CORS limits which browser origins can read responses. Other HTTP
-clients can call the API directly. Review public exposure before any deployment.
+**Both routes require IAM in dev and demo.** The regional endpoint remains
+internet reachable. An endpoint URL or an approved browser origin grants no
+invocation rights. See the [dev execution policy review](gateway-policy.md)
+for proposed permissions, limitations and deployment prerequisites.
+The separate [developer preparation proposal](developer-deployment-policy.md)
+covers artifact reads and change-set preparation only. AWS use remains blocked.
+See [local release packaging](release-packaging.md) for the deterministic ZIP,
+packaged SAM JSON, manifest, independent offline checks and publisher handoff.
 
 | Route | Behavior |
 | --- | --- |
-| `GET /health` | Local liveness check |
+| `GET /health` | Service liveness without dependency checks |
 | `POST /v1/assessments` | Validates the request and runs one of 16 fictional scenarios. Valid live requests return HTTP 503 with `LIVE_DISABLED`. |
 
 The two function events supply the integrations for the inline OpenAPI definition.
@@ -25,6 +30,50 @@ The x86_64 ZIP function has 256 MB of memory and a 10-second timeout. Lambda cal
 `backend.adapters.handlers.http_api.handler` with two arguments. The handler
 requires explicit server-side injection to run live providers. This stack has no
 such entry point, provider secrets or live enablement parameter.
+
+## Calling the deployed API
+
+The [SAM HTTP API authorizer](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-property-httpapi-httpapiauth.html)
+enables IAM and sets `AWS_IAM` as the unconditional default. Neither event
+overrides it. A public demo would require a separate security and contract review.
+An unsigned uptime probe, ordinary curl command or plain browser fetch will
+fail even on health. Use an approved caller identity with
+[`execute-api:Invoke`](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-access-control-iam.html)
+only for the required [route ARNs](https://docs.aws.amazon.com/apigateway/latest/developerguide/arn-format-reference.html).
+Keep the literal stage in IAM even though it is absent from the URL.
+
+```text
+arn:aws:execute-api:<region>:<account>:<api-id>/$default/GET/health
+arn:aws:execute-api:<region>:<account>:<api-id>/$default/POST/v1/assessments
+```
+
+Use an SDK signer for service `execute-api` and the deployed region. Sign the
+actual method, host, path and exact body bytes using
+[Signature Version 4](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html).
+Use header signing because the handler rejects query parameters. Keep the
+clock synchronized and include the session token for temporary credentials.
+Never log authorization headers or tokens.
+
+For a browser demo, prefer a trusted backend that authenticates the user,
+authorizes each request and signs upstream. Direct browser calls require
+separately reviewed federation, short-lived route-scoped sessions and a
+browser-compatible signer. Never embed keys or tokens in frontend code,
+assets or build variables. Never give clients either execution role.
+
+### Browser preflight
+
+The allowlist covers JSON `Content-Type`, `Authorization`, `X-Amz-Date`,
+`X-Amz-Security-Token` and `X-Amz-Content-Sha256` for signers that send a
+payload hash. Check any additional SDK headers before selecting a client.
+Use explicit signing headers with browser credentials mode `omit`. Cookie
+credentials remain disabled. Keep the exact origins below and the 300-second
+preflight cache. CORS does not control non-browser callers.
+
+[API Gateway answers unsigned OPTIONS](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html)
+with the configured CORS rules. The `$default` **stage** has no catch-all
+`$default` **route** to intercept preflight. There is no OPTIONS Lambda
+integration or authorizer exemption on either business route. Revisit
+preflight before adding a catch-all.
 
 ## Local checks
 
@@ -94,10 +143,11 @@ builds and SAM configuration stay untouched.
 
 SAM uses the official `public.ecr.aws/lambda/python:3.12-x86_64` base and
 prepares `public.ecr.aws/lambda/python:3.12-rapid-x86_64` locally. With SAM
-1.175.0, `--skip-pull-image` still permits obtaining the missing runtime on
-first use. The Docker daemon needs public registry access for that download.
-Subsequent invocations reuse the cache. The verifier prints the running image
-and its local image ID. Tags can change over time.
+1.175.0, `--skip-pull-image` still permits obtaining a missing runtime.
+For offline verification first confirm both tags with local `docker image inspect`
+in an isolated environment and check loopback port 3100 is free. Skip Docker
+if either image is missing or the port is occupied. The verifier prints the
+running image and its local image ID. Tags can change over time.
 
 ### Isolation and expected results
 
@@ -137,7 +187,9 @@ matrix. Wait for `Warm API ready`.
 env -i PATH="$PATH" python3 -IBS infra/verify_local.py --docker --region us-east-1 --port 3100 --serve
 ```
 
-In a second terminal, try the [simulation contract](../docs/api-contract.md#simulation).
+These unsigned examples work on SAM Local only. Direct Lambda invocation
+bypasses the gateway entirely. SAM Local does not prove signature checks
+or IAM denial. In a second terminal, try the [simulation contract](../docs/api-contract.md#simulation).
 
 ```bash
 curl -q --noproxy '*' -i http://127.0.0.1:3100/health
@@ -165,11 +217,9 @@ mount source. The Docker image cache is retained.
   Direct events check distinct supplied IDs. Actual [API Gateway request
   IDs](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-logging-variables.html)
   are assigned by the gateway.
-- Local OPTIONS returned 200 for both tested origins. Only the dev origin
-  received an allow-origin header. SAM advertised GET, OPTIONS and POST with
-  Content-Type and a 300-second max age. [API Gateway manages preflight and
-  response CORS](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html)
-  from the template. Keep CORS out of the Lambda handler.
+- Local OPTIONS returned 200 on both paths for both tested origins. Only the
+  dev origin received an allow-origin header. The verifier checks all five
+  allowed request headers, GET and POST, and the 300-second max age.
 - This local run cannot validate cloud permissions, throttling, concurrency,
   gateway-generated errors, log delivery or production latency. Deployment
   requires a separate review and authorization.
@@ -193,8 +243,6 @@ build command. This placeholder grants no access and must never be used for depl
 | dev | `http://localhost:5173` | 1 request/s | 2 | 3 days |
 | demo | `DemoOrigin` | 2 requests/s | 5 | 7 days |
 
-API Gateway handles preflight for GET and POST with the Content-Type header.
-Browser credentials are disabled. Preflight responses can be cached for 300 seconds.
 Throttling is best effort. It does not cap total charges. With reservations omitted,
 the function uses shared account concurrency. Check Free plan eligibility, regional
 quotas, credits and budget alerts before exposing a demonstration endpoint.
@@ -217,9 +265,26 @@ IAM administration or provider permissions. The template creates no roles.
 Deployment remains outside these checks. It requires an authorized sandbox owner,
 reviewed change set and generated permissions, private deployment artifact storage,
 an approved CloudFormation execution role and narrowly scoped role passing.
-Verify the approved demo origin and public access decision first.
+Verify the signed client and approved demo origin before a demonstration.
 
 The stack owns the API, function and log group. Deleting the stack removes those
 resources. Replacing the log group also deletes the old group and its logs.
 External roles and uploaded artifacts have separate lifecycles. The authorized
 owner should remove the demo stack after use and review remaining artifact storage.
+
+## Future sandbox acceptance checks
+
+Run only after separate approval and provisioning. Pace requests below the
+dev throttle, use synthetic data, and check both routes individually.
+
+| Request | Expected deployed result |
+| --- | --- |
+| Unsigned, expired or tampered signature, or signed identity without route permission | Gateway denial (normally 403), no Lambda invocation and no application body. Check outside a browser too, since CORS can hide gateway errors. |
+| Authorized signed GET | 200 with the health document above |
+| Authorized signed POST with the winter disruption body above | 200 with the same simulation result as local |
+| Authorized signed POST with a valid synthetic live request | 503 `LIVE_DISABLED` without provider calls |
+| Unsigned OPTIONS with Origin, requested method and signing header names | Approved origin gets 2xx with matching CORS headers. An unapproved origin gets no matching allow-origin. Neither invokes Lambda. |
+
+Verify both deployed route authorization types and check invocation metrics
+or approved logs for unexpected calls. A 429, routing error or browser CORS
+failure alone does not demonstrate IAM denial.

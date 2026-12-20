@@ -1,0 +1,39 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReimportIamProtectedApi",
+      "Effect": "Allow",
+      "Action": "apigateway:PUT",
+      "Resource": "arn:aws:apigateway:<region>::/apis/<api-id>",
+      "Condition": {
+        "StringEquals": {"aws:RequestedRegion": "<region>"},
+        "ForAllValues:StringEquals": {
+          "apigateway:Request/RouteAuthorizationType": "AWS_IAM",
+          "apigateway:Resource/RouteAuthorizationType": "AWS_IAM"
+        },
+        "Null": {
+          "apigateway:Request/RouteAuthorizationType": "false",
+          "apigateway:Resource/RouteAuthorizationType": "false"
+        }
+      }
+    },
+    {
+      "Sid": "ReadOrDeleteApiAndDefaultStage",
+      "Effect": "Allow",
+      "Action": ["apigateway:GET", "apigateway:DELETE"],
+      "Resource": [
+        "arn:aws:apigateway:<region>::/apis/<api-id>",
+        "arn:aws:apigateway:<region>::/apis/<api-id>/stages/$default"
+      ],
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
+    },
+    {
+      "Sid": "UpdateDefaultStage",
+      "Effect": "Allow",
+      "Action": "apigateway:PATCH",
+      "Resource": "arn:aws:apigateway:<region>::/apis/<api-id>/stages/$default",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "<region>"}}
+    }
+  ]
+}

@@ -18,6 +18,13 @@ _ROOT = Path(__file__).resolve().parents[1]
 _HOST = "127.0.0.1"
 _ORIGIN = "http://localhost:5173"
 _PATH = "/v1/assessments"
+_CORS_HEADERS = {
+    "authorization",
+    "content-type",
+    "x-amz-content-sha256",
+    "x-amz-date",
+    "x-amz-security-token",
+}
 _FUNCTION = "AssessmentFunction"
 _BUILD = Path(".aws-sam/build")
 _ROLE = "arn:aws:iam::" + "0" * 12 + ":role/local-simulation"
@@ -299,31 +306,34 @@ def _http(
 
 
 def _preflight(port: int) -> None:
-    for origin in (_ORIGIN, "https://other.invalid"):
-        status, headers, _ = _http(
-            port,
-            "OPTIONS",
-            _PATH,
-            {
-                "Origin": origin,
-                "Access-Control-Request-Method": "POST",
-                "Access-Control-Request-Headers": "Content-Type",
-            },
-        )
-        allowed = headers.get("access-control-allow-origin")
-        _report(f"OPTIONS {origin} HTTP {status}, allowed origin {allowed}")
-        if (
-            allowed not in (None, _ORIGIN)
-            or headers.get("access-control-allow-credentials") == "true"
-        ):
-            raise ValueError("Unexpected CORS permission")
-        if origin == _ORIGIN:
+    for method, path in (("GET", "/health"), ("POST", _PATH)):
+        for origin in (_ORIGIN, "https://other.invalid"):
+            status, headers, _ = _http(
+                port,
+                "OPTIONS",
+                path,
+                {
+                    "Origin": origin,
+                    "Access-Control-Request-Method": method,
+                    "Access-Control-Request-Headers": ", ".join(sorted(_CORS_HEADERS)),
+                },
+            )
+            allowed = headers.get("access-control-allow-origin")
+            _report(f"OPTIONS {path} {origin} HTTP {status}, allowed origin {allowed}")
+            if (
+                allowed not in (None, _ORIGIN)
+                or headers.get("access-control-allow-credentials", "").lower() == "true"
+            ):
+                raise ValueError("Unexpected CORS permission")
+            if origin != _ORIGIN:
+                continue
             methods = headers.get("access-control-allow-methods", "").replace(" ", "").split(",")
+            names = headers.get("access-control-allow-headers", "").split(",")
             if (
                 status not in (200, 204)
                 or allowed != origin
-                or not {"GET", "POST"} <= set(methods)
-                or headers.get("access-control-allow-headers", "").lower() != "content-type"
+                or set(methods) - {"OPTIONS"} != {"GET", "POST"}
+                or {name.strip().lower() for name in names} != _CORS_HEADERS
                 or headers.get("access-control-max-age") != "300"
             ):
                 raise ValueError("Unexpected dev preflight response")
