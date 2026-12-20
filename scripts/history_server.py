@@ -1,4 +1,5 @@
 """Single-user, read-only historical explorer. Run from the repository root."""
+
 import json
 import os
 import re
@@ -24,10 +25,7 @@ def directory():
     trains = {}
 
     for table in ("departures", "arrivals"):
-        columns = {
-            r[0]
-            for r in con.execute(f"DESCRIBE {table}").fetchall()
-        }
+        columns = {r[0] for r in con.execute(f"DESCRIBE {table}").fetchall()}
 
         name = "max(train_name)" if "train_name" in columns else "NULL"
 
@@ -35,9 +33,7 @@ def directory():
         cutoff = [TRAINING_CUTOFF] * 2
 
         for number, title in con.execute(
-            f"SELECT train_number, {name} FROM {table}"
-            + where
-            + "GROUP BY train_number",
+            f"SELECT train_number, {name} FROM {table}" + where + "GROUP BY train_number",
             cutoff,
         ).fetchall():
             trains[str(number)] = title or trains.get(str(number), "")
@@ -166,10 +162,7 @@ def query(params):
     source = params["source"][0].upper()
     target = params["target"][0].upper()
 
-    if any(
-        not re.fullmatch(r"[A-Z0-9]{1,10}", code)
-        for code in (source, target)
-    ):
+    if any(not re.fullmatch(r"[A-Z0-9]{1,10}", code) for code in (source, target)):
         raise ValueError
 
     delay = int(params["delay"][0])
@@ -183,6 +176,20 @@ def query(params):
         target,
     )
 
+    if "before" in params or "origin" in params:
+        from research_window import prior_rows
+
+        before = params["before"][0]
+        rows, cutoff = prior_rows(rows, before, params["origin"][0], TRAINING_CUTOFF)
+        prediction = predict_delay(train, source, target, delay, historical_rows=rows)
+        prediction["training_cutoff"] = cutoff.isoformat()
+        return {
+            "before": before,
+            "prediction": prediction,
+            "records": [[r[1].isoformat(), r[8], r[9]] for r in rows],
+            "quality": assess_data_quality(prediction),
+        }
+
     prediction = predict_delay(
         train,
         source,
@@ -191,10 +198,7 @@ def query(params):
         historical_rows=rows,
     )
 
-    records = [
-        [r[1].isoformat(), r[8], r[9]]
-        for r in rows
-    ]
+    records = [[r[1].isoformat(), r[8], r[9]] for r in rows]
 
     # Optional local shadow verification
     if os.getenv("FOGBRIDGE_LOCAL_SHADOW") == "1":
@@ -227,6 +231,7 @@ def query(params):
         "quality": assess_data_quality(prediction),
     }
 
+
 class ExclusiveHTTPServer(HTTPServer):
     allow_reuse_address = False
 
@@ -240,8 +245,8 @@ class ExclusiveHTTPServer(HTTPServer):
 
         super().server_bind()
 
-class History(BaseHTTPRequestHandler):
 
+class History(BaseHTTPRequestHandler):
     def do_GET(self):
         origin = self.headers.get("Origin")
 
@@ -251,10 +256,7 @@ class History(BaseHTTPRequestHandler):
             "http://127.0.0.1:5173",
         )
 
-        if (
-            self.headers.get("Host") != "127.0.0.1:8765"
-            or origin not in allowed_origins
-        ):
+        if self.headers.get("Host") != "127.0.0.1:8765" or origin not in allowed_origins:
             self.send_error(403)
             return
 
@@ -273,17 +275,13 @@ class History(BaseHTTPRequestHandler):
             status = 200
 
         except (KeyError, ValueError):
-            body = json.dumps({
-                "error": "Invalid train, station, date or delay."
-            }).encode()
+            body = json.dumps({"error": "Invalid train, station, date or delay."}).encode()
             status = 400
 
         except Exception as exc:
             print(type(exc).__name__, exc)
 
-            body = json.dumps({
-                "error": "Unable to read history. Check Python terminal."
-            }).encode()
+            body = json.dumps({"error": "Unable to read history. Check Python terminal."}).encode()
             status = 500
 
         self.send_response(status)
@@ -329,8 +327,7 @@ if __name__ == "__main__":
     except OSError as exc:
         if exc.errno in (98, 10048, 10013):
             raise SystemExit(
-                "Port 8765 is occupied or unavailable. "
-                "Check whether FogBridge is already running."
+                "Port 8765 is occupied or unavailable. Check whether FogBridge is already running."
             ) from None
         raise
 

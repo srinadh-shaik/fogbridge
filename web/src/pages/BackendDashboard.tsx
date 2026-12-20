@@ -147,29 +147,8 @@ export default function BackendDashboard() {
           controller.signal,
         )
 
-        if (
-          !result ||
-          typeof result !== "object" ||
-          !("api_version" in result) ||
-          result.api_version !== "v1" ||
-          !("mode" in result) ||
-          result.mode !== "simulation" ||
-          !("scenario" in result) ||
-          result.scenario !== scenario ||
-          !("connection" in result) ||
-          !("journey" in result) ||
-          !("recovery" in result) ||
-          !("weather" in result) ||
-          !("historical" in result) ||
-          !("disruptions" in result) ||
-          !("data_quality" in result) ||
-          !("warnings" in result)
-        ) {
-          throw new Error("Invalid assessment response")
-        }
-
         if (!controller.signal.aborted) {
-          setData(result as BackendAssessment)
+          setData(result)
         }
       } catch (cause) {
         if (!controller.signal.aborted) {

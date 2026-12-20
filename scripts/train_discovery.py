@@ -20,23 +20,16 @@ def discover_trains(
     source = source.strip().upper()
     destination = destination.strip().upper()
 
-    if not all(
-        re.fullmatch(r"[A-Z0-9]{1,10}", code)
-        for code in (source, destination)
-    ):
+    if not all(re.fullmatch(r"[A-Z0-9]{1,10}", code) for code in (source, destination)):
         raise ValueError("Invalid station code.")
 
     if source == destination:
         raise ValueError("Choose different stations.")
 
-    cutoff_date = TRAINING_CUTOFF.astimezone(
-        ZoneInfo("Asia/Kolkata")
-    ).date()
+    cutoff_date = TRAINING_CUTOFF.astimezone(ZoneInfo("Asia/Kolkata")).date()
 
     if boarding_date >= cutoff_date:
-        raise ValueError(
-            "Choose a historical date before the training cutoff."
-        )
+        raise ValueError("Choose a historical date before the training cutoff.")
 
     query = """
     WITH source_stops AS (
@@ -99,9 +92,7 @@ def discover_trains(
             "destination": destination,
             "scheduled_departure": row[2].isoformat(),
             "scheduled_arrival": row[3].isoformat(),
-            "duration_minutes": int(
-                (row[3] - row[2]).total_seconds() / 60
-            ),
+            "duration_minutes": int((row[3] - row[2]).total_seconds() / 60),
             "mode": "historical",
         }
         for row in rows

@@ -40,21 +40,21 @@ WITH first_runs AS (
       AND dep2 >= arr1 + $walk * INTERVAL '1 minute'
       AND dep2 <= arr1 + INTERVAL '24 hours'
 ), prior_runs AS (
-    SELECT a.train_number, a.station_code, a.start_date, max(a.delay_minutes) AS delay_min
+    SELECT i.d1, a.train_number, a.station_code, a.start_date, max(a.delay_minutes) AS delay_min
     FROM arrivals a
-    JOIN (SELECT DISTINCT n1, via FROM inbound) i
+    JOIN (SELECT DISTINCT n1, via, d1 FROM inbound) i
       ON a.train_number=i.n1 AND a.station_code=i.via
     WHERE a.scheduled_at < $begin AND a.observed_at < $begin
-      AND a.start_date < $board AND a.delay_minutes IS NOT NULL
-    GROUP BY a.train_number, a.station_code, a.start_date
+      AND a.start_date < $board AND a.start_date < i.d1 AND a.delay_minutes IS NOT NULL
+    GROUP BY i.d1, a.train_number, a.station_code, a.start_date
     HAVING count(*)=1
 ), evidence AS (
-    SELECT train_number, station_code, count(*) AS samples,
+    SELECT d1 AS run_origin, train_number, station_code, count(*) AS samples,
            quantile_cont(delay_min, 0.9) AS p90
-    FROM prior_runs GROUP BY train_number, station_code
+    FROM prior_runs GROUP BY d1, train_number, station_code
 )
 SELECT n1,d1,dep1,arr1,via,n2,d2,dep2,arr2,coalesce(samples,0),p90
-FROM pairs LEFT JOIN evidence ON n1=train_number AND via=station_code
+FROM pairs LEFT JOIN evidence ON n1=train_number AND via=station_code AND d1=run_origin
 """
 
 
@@ -122,9 +122,12 @@ def _rank(rows, mode, walk):
         first = {}
         for index, item in enumerate(ranked):
             first.setdefault(item[1][4], index)
-        ranked = [item for _, item in sorted(
-            enumerate(ranked), key=lambda pair: pair[0] != first[pair[1][1][4]]
-        )]
+        ranked = [
+            item
+            for _, item in sorted(
+                enumerate(ranked), key=lambda pair: pair[0] != first[pair[1][1][4]]
+            )
+        ]
     return ranked, len(stations)
 
 

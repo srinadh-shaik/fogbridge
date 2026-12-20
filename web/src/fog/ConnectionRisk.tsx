@@ -145,12 +145,13 @@ export default function ConnectionRisk({
   const [extra, setExtra] = useState<HistoryEvidence | null>();
   const train = trip.incoming.train_number;
   const board = date(Date.parse(trip.incoming.scheduled_departure));
+  const origin = trip.incoming.origin_date;
   const supplied = trip.history_runs !== undefined;
   const margin = trip.remaining_margin_minutes;
   useEffect(() => {
     if (supplied) return;
     let active = true;
-    read({ connection_evidence: "1", train, station, date: board })
+    read({ connection_evidence: "1", train, station, origin, date: board })
       .then((v) => {
         const e = v as HistoryEvidence;
         const stress =
@@ -165,7 +166,7 @@ export default function ConnectionRisk({
     return () => {
       active = false;
     };
-  }, [supplied, train, station, board, margin, read]);
+  }, [supplied, train, station, origin, board, margin, read]);
   const evidence = supplied ? trip : extra || {};
   const risk = assessConnection(left, evidence, weather);
   return (

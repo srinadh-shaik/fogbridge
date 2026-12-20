@@ -16,9 +16,11 @@ def compare_local_artifact(
     offline_prediction: dict,
 ) -> str:
     """Compare against the exact local data used by the explorer, without publishing output."""
-    if not re.fullmatch(r"[0-9]{5}", train) or any(
-        not re.fullmatch(r"[A-Z0-9]{1,10}", station) for station in (source, target)
-    ) or source == target:
+    if (
+        not re.fullmatch(r"[0-9]{5}", train)
+        or any(not re.fullmatch(r"[A-Z0-9]{1,10}", station) for station in (source, target))
+        or source == target
+    ):
         return "INVALID_ROUTE"
     try:
         from config import ARTIFACT_DIR, TRAINING_CUTOFF

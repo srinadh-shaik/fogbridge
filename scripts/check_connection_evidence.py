@@ -1,4 +1,5 @@
 """Offline check of historical date boundaries and duplicate-run handling."""
+
 from datetime import datetime
 
 import duckdb
@@ -20,6 +21,7 @@ params = {"train": ["12345"], "station": ["BZA"], "date": ["2026-11-11"]}
 cutoff = datetime(2026, 12, 1, tzinfo=IST)
 result = connection_evidence(con, cutoff, params)
 assert result["history_runs"] == 10 and abs(result["p90_delay"] - 8.1) < 1e-9
+assert connection_evidence(con, cutoff, dict(params, origin=["2026-11-10"]))["history_runs"] == 9
 con.execute("INSERT INTO arrivals SELECT * FROM arrivals WHERE delay_minutes=1")
 result = connection_evidence(con, cutoff, params)
 assert result["history_runs"] == 9 and result["p90_delay"] is None

@@ -10,6 +10,11 @@ export default defineConfig({
     strictPort: true,
 
     proxy: {
+      "/research/history": {
+        target: process.env.FOGBRIDGE_HISTORY_PROXY || "http://127.0.0.1:8765",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/research/, ""),
+      },
       "/api": {
         target: "http://127.0.0.1:3100",
         changeOrigin: true,

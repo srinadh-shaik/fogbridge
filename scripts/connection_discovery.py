@@ -38,9 +38,7 @@ def discover_connections(
     connections = []
 
     for first in incoming:
-        arrival = datetime.fromisoformat(
-            first["scheduled_arrival"]
-        )
+        arrival = datetime.fromisoformat(first["scheduled_arrival"])
 
         latest = arrival + timedelta(hours=24)
 
@@ -62,16 +60,12 @@ def discover_connections(
                 if first["train_number"] == second["train_number"]:
                     continue
 
-                departure = datetime.fromisoformat(
-                    second["scheduled_departure"]
-                )
+                departure = datetime.fromisoformat(second["scheduled_departure"])
 
                 if departure > latest:
                     continue
 
-                gap = (
-                    departure - arrival
-                ).total_seconds() / 60
+                gap = (departure - arrival).total_seconds() / 60
 
                 margin = gap - transfer_minutes
 
@@ -92,15 +86,9 @@ def discover_connections(
 
     connections.sort(
         key=lambda item: (
-            datetime.fromisoformat(
-                item["onward"]["scheduled_arrival"]
-            ),
-            datetime.fromisoformat(
-                item["onward"]["scheduled_arrival"]
-            )
-            - datetime.fromisoformat(
-                item["incoming"]["scheduled_departure"]
-            ),
+            datetime.fromisoformat(item["onward"]["scheduled_arrival"]),
+            datetime.fromisoformat(item["onward"]["scheduled_arrival"])
+            - datetime.fromisoformat(item["incoming"]["scheduled_departure"]),
             -item["remaining_margin_minutes"],
         )
     )

@@ -28,9 +28,14 @@ def leg(n, src, dst, start, end, origin="2026-11-28", observed=None):
 
 def search(walk=15, source="BZA"):
     return automatic_connections(
-        db, cut,
-        {"source": [source], "target": ["MAS"], "date": ["2026-11-29"],
-         "transfer_minutes": [str(walk)]},
+        db,
+        cut,
+        {
+            "source": [source],
+            "target": ["MAS"],
+            "date": ["2026-11-29"],
+            "transfer_minutes": [str(walk)],
+        },
     )
 
 
@@ -69,8 +74,9 @@ print("Automatic connection checks passed")
 
 def ranked(mode):
     return automatic_connections(
-        db, cut, {"source": ["BZA"], "target": ["MAS"], "date": ["2026-11-29"],
-                  "ranking": [mode]},
+        db,
+        cut,
+        {"source": ["BZA"], "target": ["MAS"], "date": ["2026-11-29"], "ranking": [mode]},
     )
 
 
@@ -80,10 +86,15 @@ assert ranked("fast")["options"][0]["incoming"]["train_number"] == "01904"
 assert ranked("wait")["options"][0]["scheduled_gap_minutes"] == 20
 assert ranked("spare")["options"][0]["transfer_station"] == "OGL"
 for i in range(1, 11):
-    db.execute("""INSERT INTO arrivals VALUES
-        ('22707', ?, 'OGL', 2, ?, ?, 12)""", [f"2026-11-{i:02}"] * 3)
+    db.execute(
+        """INSERT INTO arrivals VALUES
+        ('22707', ?, 'OGL', 2, ?, ?, 12)""",
+        [f"2026-11-{i:02}"] * 3,
+    )
 db.execute("""INSERT INTO arrivals VALUES
     ('22707','2026-11-15','OGL',2,'2026-11-15','2026-11-30',999)""")
+db.execute("""INSERT INTO arrivals VALUES
+    ('22707','2026-11-28','OGL',2,'2026-11-28','2026-11-28',999)""")
 best = ranked("recommended")["options"][0]
 assert best["history_runs"] == 10 and best["stress_margin"] == 59
 assert ranked("risk")["count"] == 1

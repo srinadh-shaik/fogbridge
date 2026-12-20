@@ -1,3 +1,5 @@
+import { fetchAssessment as assess } from "../api/backend";
+import type { BackendAssessment as Report } from "../types/backend";
 import { useState, useEffect } from "react";
 import {
   CloudFog,
@@ -8,16 +10,7 @@ import {
   Footprints,
   LoaderCircle,
 } from "lucide-react";
-import {
-  assess,
-  cases,
-  clean,
-  time,
-  mins,
-  preview,
-  type Report,
-  type Scenario,
-} from "./model";
+import { cases, clean, time, mins, type Scenario } from "./model";
 export default function Results({
   id,
   retry,
@@ -33,10 +26,12 @@ export default function Results({
       .then((d) => {
         if (!c.signal.aborted) setData(d);
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
         if (!c.signal.aborted)
           setError(
-            "Could not load this scenario. Check the simulation server and API address.",
+            cause instanceof Error
+              ? cause.message
+              : "Unable to assess this journey.",
           );
       });
     return () => c.abort();
@@ -77,8 +72,7 @@ export default function Results({
   return (
     <>
       <div className="over">
-        {preview ? "Recorded simulation" : "Simulation"} ·{" "}
-        {time(data.observed_at)} IST
+        Passenger simulation · {time(data.observed_at)} IST
       </div>
       <h1>{cases[id]}</h1>
       <div className="grid2">
@@ -91,11 +85,13 @@ export default function Results({
             <h2>
               {blocked
                 ? "Connection blocked"
-                : m == null
-                  ? "Timing unavailable"
-                  : m === 0
-                    ? "No time to spare"
-                    : Math.abs(m) + " min " + (m < 0 ? "short" : "to spare")}
+                : verify
+                  ? "Verify before travelling"
+                  : m == null
+                    ? "Timing unavailable"
+                    : m === 0
+                      ? "No time to spare"
+                      : Math.abs(m) + " min " + (m < 0 ? "short" : "to spare")}
             </h2>
             <p>{c.explanation}</p>
           </section>
@@ -107,8 +103,8 @@ export default function Results({
               <div>
                 <b>Arrival · {time(j.incoming?.arrival_estimated_at)}</b>
                 <p>
-                  Train {j.incoming?.train} from Ashapur · Scheduled{" "}
-                  {time(j.incoming?.arrival_scheduled_at)}
+                  Train {j.incoming?.train ?? "unresolved"} from Ashapur ·
+                  Scheduled {time(j.incoming?.arrival_scheduled_at)}
                 </p>
               </div>
               <div>
@@ -120,8 +116,8 @@ export default function Results({
               <div>
                 <b>Departure · {time(j.onward?.departure_estimated_at)}</b>
                 <p>
-                  Train {j.onward?.train} to Chandipur · Scheduled{" "}
-                  {time(j.onward?.departure_scheduled_at)}
+                  Train {j.onward?.train ?? "unresolved"} to Chandipur ·
+                  Scheduled {time(j.onward?.departure_scheduled_at)}
                 </p>
               </div>
             </div>

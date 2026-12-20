@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 export type Leg = {
+  origin_date: string;
   train_number: string;
   source: string;
   destination: string;

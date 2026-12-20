@@ -67,12 +67,16 @@ export default function ConnectionPanel({
     setBusy(true);
     setError("");
     try {
-      const { prediction: p } = (await read({
+      const { prediction: p, before } = (await read({
         train: leg.train_number,
         source: leg.source,
         target: leg.destination,
         delay: value,
-      })) as { prediction: Estimate };
+        before: leg.scheduled_departure.slice(0, 10),
+        origin: leg.origin_date,
+      })) as { prediction: Estimate; before?: string };
+      if (before !== leg.scheduled_departure.slice(0, 10))
+        throw Error("History server update needed");
       if (
         p.fallback_used ||
         !(p.sample_size > 0) ||

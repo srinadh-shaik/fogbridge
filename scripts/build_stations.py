@@ -20,7 +20,8 @@ def clean(value):
 
 
 def build(con, path):
-    rows = con.execute("""
+    rows = con.execute(
+        """
         WITH codes AS (
             SELECT station_code FROM arrivals
             UNION SELECT station_code FROM departures
@@ -32,7 +33,9 @@ def build(con, path):
           ON c.station_code = upper(trim(s.stn_code))
         WHERE c.station_code IS NOT NULL
         ORDER BY c.station_code
-    """, [str(path)]).fetchall()
+    """,
+        [str(path)],
+    ).fetchall()
     stations = {}
     for code, primary, label, district, state, city, confidence, secondary, lat, lon in rows:
         if code in stations:
@@ -48,15 +51,20 @@ def build(con, path):
                 method = "label" if name else "code"
         geo = None
         if (
-            lat is not None and lon is not None
-            and 6 <= lat <= 38 and 68 <= lon <= 98
+            lat is not None
+            and lon is not None
+            and 6 <= lat <= 38
+            and 68 <= lon <= 98
             and str(confidence).lower() in {"medium", "high"}
         ):
             geo = {"lat": round(lat, 6), "lon": round(lon, 6)}
         stations[code] = {
             "weather_location": geo,
-            "name": name, "district": clean(district), "state": clean(state),
-            "city": clean(city), "method": method,
+            "name": name,
+            "district": clean(district),
+            "state": clean(state),
+            "city": clean(city),
+            "method": method,
         }
     if not stations:
         raise ValueError("No historical codes found")

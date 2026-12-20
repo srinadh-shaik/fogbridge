@@ -30,8 +30,13 @@ type Data = {
   };
 };
 async function read(params: Record<string, string>) {
+  if (!import.meta.env.DEV && !import.meta.env.VITE_HISTORY_URL)
+    throw Error("Research endpoint unavailable");
   const response = await fetch(
-    "http://127.0.0.1:8765/history?" + new URLSearchParams(params),
+    (import.meta.env.VITE_HISTORY_URL ||
+      (import.meta.env.DEV ? "/research/history" : "")) +
+      "?" +
+      new URLSearchParams(params),
     { signal: AbortSignal.timeout(30000) },
   );
   const data = await response.json();
@@ -344,12 +349,12 @@ export default function History({ back }: { back: () => void }) {
     <main className="wrap jf">
       <button className="jf-back" onClick={back}>
         <ArrowLeft size={16} />
-        Plan my journey
+        Passenger planner
       </button>
       <div className="jf-banner">
         <Valley />
         <div>
-          <h1>{discover ? "Discover journeys" : "Predict your delay"}</h1>
+          <h1>{discover ? "Explore past journeys" : "Predict your delay"}</h1>
           <p>
             {discover
               ? "Compare train times and see how long you have to change."
@@ -371,6 +376,10 @@ export default function History({ back }: { back: () => void }) {
         <JourneyFinder names={{ ...known, ...directory?.names }} read={read} />
       </div>
       <div hidden={discover} className="history screen">
+        <p className="studyNotice">
+          This experiment uses the full training period. It does not replay a
+          selected journey or predict a live service.
+        </p>
         <form
           className="box"
           onSubmit={(e) => {

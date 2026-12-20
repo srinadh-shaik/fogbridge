@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "type-check": "tsc -b"
+    "type-check": "tsc -b",
+    "test": "node --experimental-strip-types --test tests/passenger.test.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

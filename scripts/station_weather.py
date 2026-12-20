@@ -35,15 +35,20 @@ def number(value):
 def fetch(mode, lat, lon, day, bucket):
     """Cache successful station days in 30-minute buckets."""
     fields = "visibility,weather_code,temperature_2m,relative_humidity_2m"
-    params = urlencode({
-        "latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata",
-        "start_date": day, "end_date": day,
-        "hourly": fields,
-    })
+    params = urlencode(
+        {
+            "latitude": lat,
+            "longitude": lon,
+            "timezone": "Asia/Kolkata",
+            "start_date": day,
+            "end_date": day,
+            "hourly": fields,
+        }
+    )
     if mode == "current":
-        params = urlencode({
-            "latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata", "current": fields
-        })
+        params = urlencode(
+            {"latitude": lat, "longitude": lon, "timezone": "Asia/Kolkata", "current": fields}
+        )
     client = HTTPSConnection(HOSTS[mode], timeout=5)
     try:
         client.request("GET", "/v1/forecast?" + params)
@@ -67,8 +72,7 @@ def decode(data, hour):
 
     def field(key, unit):
         values = hourly.get(key)
-        if (data["hourly_units"].get(key) == unit and isinstance(values, list)
-                and idx < len(values)):
+        if data["hourly_units"].get(key) == unit and isinstance(values, list) and idx < len(values):
             return number(values[idx])
         return None
 
@@ -91,8 +95,10 @@ def current_readings(data, now):
     instant = instant.astimezone(IST)
     if not -300 <= (now - instant).total_seconds() <= 3600:
         raise ValueError("Stale conditions")
-    wrapped = {"hourly": {k: [v] for k, v in current.items()},
-               "hourly_units": data["current_units"]}
+    wrapped = {
+        "hourly": {k: [v] for k, v in current.items()},
+        "hourly_units": data["current_units"],
+    }
     wrapped["hourly"]["time"] = [instant.strftime("%Y-%m-%dT%H:%M")]
     return decode(wrapped, instant), instant.isoformat()
 
@@ -161,7 +167,9 @@ def station_weather(params):
         except (OSError, HTTPException, ValueError, TypeError, KeyError, AttributeError):
             return dict(base, message="Weather unavailable for this hour. Try again later.")
     return {
-        **base, **readings, "available": True,
+        **base,
+        **readings,
+        "available": True,
         "category": classify_visibility(readings["visibility"]),
         "fog": classify_fog(readings["code"]),
     }
