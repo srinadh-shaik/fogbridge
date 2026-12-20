@@ -173,13 +173,21 @@ def test_warm_http_order_cors_and_repeated_responses() -> None:
     """Exercise the HTTP client checks with both matching and nonmatching origins."""
     cases = local._cases()
     requests = []
+    preflights = []
 
     def respond(
         port: int, method: str, path: str, headers: dict, body: str | None = None
     ) -> tuple[int, dict, str]:
         assert port == 3100
         if method == "OPTIONS":
-            assert path == "/v1/assessments"
+            preflights.append((headers["Access-Control-Request-Method"], path, headers["Origin"]))
+            assert set(headers["Access-Control-Request-Headers"].split(", ")) == {
+                "authorization",
+                "content-type",
+                "x-amz-date",
+                "x-amz-security-token",
+                "x-amz-content-sha256",
+            }
             if headers["Origin"] != "http://localhost:5173":
                 return 200, {}, ""
             return (
@@ -187,7 +195,10 @@ def test_warm_http_order_cors_and_repeated_responses() -> None:
                 {
                     "access-control-allow-origin": headers["Origin"],
                     "access-control-allow-methods": "GET,OPTIONS,POST",
-                    "access-control-allow-headers": "Content-Type",
+                    "access-control-allow-headers": (
+                        "X-Amz-Date, Authorization,Content-Type,X-Amz-Security-Token,"
+                        "x-amz-content-sha256"
+                    ),
                     "access-control-max-age": "300",
                 },
                 "",
@@ -200,10 +211,37 @@ def test_warm_http_order_cors_and_repeated_responses() -> None:
 
     with patch.object(local, "_http", respond):
         local._exercise_api(3100, cases)
+    assert preflights == [
+        (method, path, origin)
+        for method, path in (("GET", "/health"), ("POST", "/v1/assessments"))
+        for origin in ("http://localhost:5173", "https://other.invalid")
+    ]
     assert requests == [case.body for case in [*cases, *reversed(cases)]]
     with patch.object(local, "_http", return_value=(200, {"access-control-allow-origin": "*"}, "")):
         with pytest.raises(ValueError, match="CORS"):
             local._exercise_api(3100, cases)
+
+
+@pytest.mark.parametrize("change", ["missing-token", "wildcard", "cookies"])
+def test_preflight_rejects_incompatible_permissions(change: str) -> None:
+    """Reject incomplete SigV4 support, broad headers and browser credentials."""
+    headers = {
+        "access-control-allow-origin": local._ORIGIN,
+        "access-control-allow-methods": "GET,POST",
+        "access-control-allow-headers": ",".join(local._CORS_HEADERS),
+        "access-control-max-age": "300",
+    }
+    if change == "missing-token":
+        headers["access-control-allow-headers"] = ",".join(
+            local._CORS_HEADERS - {"x-amz-security-token"}
+        )
+    elif change == "wildcard":
+        headers["access-control-allow-headers"] += ",*"
+    else:
+        headers["access-control-allow-credentials"] = "true"
+    with patch.object(local, "_http", return_value=(204, headers, "")):
+        with pytest.raises(ValueError, match="CORS|preflight"):
+            local._preflight(3100)
 
 
 def test_failed_runtime_still_cleans_up(tmp_path: Path) -> None:

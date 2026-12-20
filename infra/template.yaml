@@ -1,7 +1,7 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
   "Transform": "AWS::Serverless-2016-10-31",
-  "Description": "FogBridge public simulation API. Live provider execution is disabled.",
+  "Description": "FogBridge IAM-authorized simulation API. Live provider execution is disabled.",
   "Parameters": {
     "Environment": {
       "Type": "String",
@@ -45,6 +45,10 @@
       "Type": "AWS::Serverless::HttpApi",
       "Properties": {
         "StageName": "$default",
+        "Auth": {
+          "EnableIamAuthorizer": true,
+          "DefaultAuthorizer": "AWS_IAM"
+        },
         "DefinitionBody": {
           "openapi": "3.0.1",
           "info": {"title": {"Fn::Sub": "fogbridge-${Environment}"}, "version": "1.0"},
@@ -53,7 +57,13 @@
         "CorsConfiguration": {
           "AllowOrigins": [{"Fn::If": ["IsDemo", {"Ref": "DemoOrigin"}, "http://localhost:5173"]}],
           "AllowMethods": ["GET", "POST"],
-          "AllowHeaders": ["Content-Type"],
+          "AllowHeaders": [
+            "Content-Type",
+            "Authorization",
+            "X-Amz-Date",
+            "X-Amz-Security-Token",
+            "X-Amz-Content-Sha256"
+          ],
           "AllowCredentials": false,
           "MaxAge": 300
         },

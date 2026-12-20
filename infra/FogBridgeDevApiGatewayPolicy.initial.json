@@ -1,0 +1,86 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ImportIamProtectedApi",
+      "Effect": "Allow",
+      "Action": ["apigateway:POST", "apigateway:PUT"],
+      "Resource": "arn:aws:apigateway:<region>::/apis",
+      "Condition": {
+        "StringEquals": {"aws:RequestedRegion": "<region>"},
+        "DateGreaterThanEquals": {"aws:CurrentTime": "<start>"},
+        "DateLessThan": {"aws:CurrentTime": "<end>"},
+        "ForAllValues:StringEquals": {"apigateway:Request/RouteAuthorizationType": "AWS_IAM"},
+        "Null": {"apigateway:Request/RouteAuthorizationType": "false"}
+      }
+    },
+    {
+      "Sid": "ReadTaggedApiAndDefaultStage",
+      "Effect": "Allow",
+      "Action": "apigateway:GET",
+      "Resource": [
+        "arn:aws:apigateway:<region>::/apis/??????????",
+        "arn:aws:apigateway:<region>::/apis/??????????/stages/$default"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "<region>",
+          "aws:ResourceTag/Project": "FogBridge",
+          "aws:ResourceTag/Environment": "dev",
+          "aws:ResourceTag/ManagedBy": "SAM"
+        },
+        "DateGreaterThanEquals": {"aws:CurrentTime": "<start>"},
+        "DateLessThan": {"aws:CurrentTime": "<end>"}
+      }
+    },
+    {
+      "Sid": "CreateTaggedStage",
+      "Effect": "Allow",
+      "Action": "apigateway:POST",
+      "Resource": "arn:aws:apigateway:<region>::/apis/??????????/stages",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "<region>",
+          "aws:RequestTag/Project": "FogBridge",
+          "aws:RequestTag/Environment": "dev",
+          "aws:RequestTag/ManagedBy": "SAM"
+        },
+        "DateGreaterThanEquals": {"aws:CurrentTime": "<start>"},
+        "DateLessThan": {"aws:CurrentTime": "<end>"}
+      }
+    },
+    {
+      "Sid": "RollBackTaggedDefaultStage",
+      "Effect": "Allow",
+      "Action": "apigateway:DELETE",
+      "Resource": "arn:aws:apigateway:<region>::/apis/??????????/stages/$default",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "<region>",
+          "aws:ResourceTag/Project": "FogBridge",
+          "aws:ResourceTag/Environment": "dev",
+          "aws:ResourceTag/ManagedBy": "SAM"
+        },
+        "DateGreaterThanEquals": {"aws:CurrentTime": "<start>"},
+        "DateLessThan": {"aws:CurrentTime": "<end>"}
+      }
+    },
+    {
+      "Sid": "RollBackNamedTaggedApi",
+      "Effect": "Allow",
+      "Action": "apigateway:DELETE",
+      "Resource": "arn:aws:apigateway:<region>::/apis/??????????",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "<region>",
+          "aws:ResourceTag/Project": "FogBridge",
+          "aws:ResourceTag/Environment": "dev",
+          "aws:ResourceTag/ManagedBy": "SAM",
+          "apigateway:Resource/ApiName": "fogbridge-dev"
+        },
+        "DateGreaterThanEquals": {"aws:CurrentTime": "<start>"},
+        "DateLessThan": {"aws:CurrentTime": "<end>"}
+      }
+    }
+  ]
+}
