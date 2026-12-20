@@ -52,6 +52,10 @@ export default function Results({
         <LoaderCircle className="spinner" /> Checking your connection…
       </p>
     );
+  return <AssessmentReport data={data} id={id} />;
+}
+
+export function AssessmentReport({ data, id }: { data: Report; id: Scenario }) {
   const {
     connection: c,
     journey: j,
@@ -109,7 +113,15 @@ export default function Results({
             <h3 id="later">
               <Signpost /> Alternative trains
             </h3>
-            <p>{r.status==="NOT_NEEDED"?"No change of train is suggested.":r.status==="REPLAN_FROM_ORIGIN"?"Look for a different first train.":r.status==="NO_ELIGIBLE_ALTERNATIVES"?"No suitable departures found.":"Times are simulated. Seat availability is unknown."}</p>
+            <p>
+              {r.status === "NOT_NEEDED"
+                ? "No change of train is suggested."
+                : r.status === "REPLAN_FROM_ORIGIN"
+                  ? "Look for a different first train."
+                  : r.status === "NO_ELIGIBLE_ALTERNATIVES"
+                    ? "No suitable departures found."
+                    : "Times are simulated. Seat availability is unknown."}
+            </p>
             {[r.recommended, r.requires_verification].map((group, i) =>
               group.map((t) => (
                 <article
@@ -118,7 +130,11 @@ export default function Results({
                 >
                   <div className="row">
                     <b>Train {t.train}</b>
-                    <strong>{i ? "Verify first" : "Recommended"}</strong>
+                    <strong>
+                      {i === 0 && t.verification_status === "ELIGIBLE"
+                        ? "Recommended"
+                        : "Verify first"}
+                    </strong>
                   </div>
                   <h4>
                     {time(t.departure_estimated_at)} →{" "}
@@ -144,10 +160,10 @@ export default function Results({
             <h3 id="updates">
               <TriangleAlert /> Service updates
             </h3>
-            {Object.entries(data.disruptions).map(([leg, v]) => (
+            {(["incoming", "onward"] as const).map((leg) => (
               <p key={leg}>
-                <b>{clean(leg)}</b> · {clean(v.action)}{" "}
-                {v.kinds.map(clean).join(", ")}
+                <b>{clean(leg)}</b> · {clean(data.disruptions[leg].action)}{" "}
+                {data.disruptions[leg].kinds.map(clean).join(", ")}
               </p>
             ))}
           </section>
@@ -155,11 +171,26 @@ export default function Results({
             <h3>
               <CloudFog /> Transfer weather
             </h3>
-            <h2>
-              {w.available && w.visibility_metres != null
-                ? w.visibility_metres + " m visibility"
-                : "Forecast unavailable"}
-            </h2>
+            {w.available ? (
+              <>
+                <h2>
+                  {w.fog_indication === "FOG"
+                    ? "Fog indicated"
+                    : w.fog_indication === "DEPOSITING_RIME_FOG"
+                      ? "Freezing fog indicated"
+                      : w.fog_indication === "NOT_INDICATED"
+                        ? "Fog not indicated"
+                        : "Fog information unavailable"}
+                </h2>
+                <p>
+                  {w.visibility_metres === null
+                    ? "Visibility unavailable"
+                    : w.visibility_metres + " m visibility"}
+                </p>
+              </>
+            ) : (
+              <h2>Forecast unavailable</h2>
+            )}
             <p>{w.advisory}</p>
           </section>
           <section className="box">
@@ -202,7 +233,11 @@ export default function Results({
           </section>
           <details className="box">
             <summary>Where these results come from</summary>
-            <p>FogBridge uses a fictional timetable and simulated updates for this example. Check official railway information before travelling.</p>
+            <p>
+              FogBridge uses a fictional timetable and simulated updates for
+              this example. Check official railway information before
+              travelling.
+            </p>
             <p>Timing basis · {clean(c.timing_basis)}</p>
             {[
               q.timetable_resolved,

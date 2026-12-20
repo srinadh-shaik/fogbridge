@@ -17,13 +17,18 @@ export interface RecoveryTrain {
   train: string
   boarding_date: string
   origin_date: string
-  departure_estimated_at: string | null
-  arrival_estimated_at: string | null
-  remaining_margin_minutes: number | null
-  additional_destination_minutes: number | null
-  verification_status: string
+  observed_at: string | null
+  departure_scheduled_at: string
+  departure_estimated_at: string
+  departure_source: string
+  arrival_scheduled_at: string
+  arrival_estimated_at: string
+  arrival_source: string
+  remaining_margin_minutes: number
+  additional_destination_minutes: number
+  verification_status: "ELIGIBLE" | "VERIFICATION_REQUIRED"
   verification_reasons: string[]
-  seat_availability: string
+  seat_availability: "UNKNOWN"
   explanation: string
 }
 
@@ -52,7 +57,7 @@ export interface BackendAssessment {
     scheduled_margin_minutes: number | null
     remaining_margin_minutes: number | null
     ready_estimated_at: string | null
-    timing_outcome: string
+    timing_outcome: string | null
     timing_basis: string
     feasibility: string
     risk_level: string | null
@@ -70,6 +75,8 @@ export interface BackendAssessment {
     available: boolean
     simulated: boolean
     station: string
+    forecast_estimated_at: string | null
+    observed_at: string | null
     visibility_metres: number | null
     visibility_category: string
     fog_indication: string

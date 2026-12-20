@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -87,4 +88,157 @@ test("aborting a request does not retry", async (t) => {
     name: "AbortError",
   });
   assert.equal(f.mock.callCount(), 1);
+});
+
+async function checked(t, id, change) {
+  const report = structuredClone(fixtures[id]);
+  change(report);
+  t.mock.method(globalThis, "fetch", async () => Response.json(report));
+  return fetchAssessment(id);
+}
+
+for (const [label, change] of [
+  [
+    "diverted 00303 moved to recommended",
+    (d) => d.recovery.recommended.push(d.recovery.requires_verification.pop()),
+  ],
+  [
+    "unverified status in recommended",
+    (d) =>
+      (d.recovery.recommended[0].verification_status = "VERIFICATION_REQUIRED"),
+  ],
+  [
+    "eligible status in provisional",
+    (d) =>
+      (d.recovery.requires_verification[0].verification_status = "ELIGIBLE"),
+  ],
+  [
+    "missing provisional reasons",
+    (d) => (d.recovery.requires_verification[0].verification_reasons = []),
+  ],
+  [
+    "eligible but diverted",
+    (d) => (d.recovery.recommended[0].verification_reasons = ["DIVERTED"]),
+  ],
+  [
+    "unsupported seat promise",
+    (d) => (d.recovery.recommended[0].seat_availability = "AVAILABLE"),
+  ],
+  [
+    "missing scheduled arrival",
+    (d) => delete d.recovery.requires_verification[0].arrival_scheduled_at,
+  ],
+  [
+    "invalid event source",
+    (d) => (d.recovery.recommended[0].departure_source = "live-ish"),
+  ],
+  [
+    "reversed estimates",
+    (d) => (d.recovery.recommended[0].arrival_estimated_at = d.observed_at),
+  ],
+  [
+    "invalid margin",
+    (d) => (d.recovery.recommended[0].remaining_margin_minutes = null),
+  ],
+  ["missing origin date", (d) => delete d.recovery.recommended[0].origin_date],
+  [
+    "impossible calendar day",
+    (d) => (d.journey.incoming.boarding_date = "2026-02-30"),
+  ],
+  [
+    "wrong boarding day",
+    (d) => (d.journey.onward.boarding_date = "2026-01-11"),
+  ],
+  ["missing timezone", (d) => (d.observed_at = "2026-01-10T08:00:00")],
+  ["invalid timing outcome", (d) => (d.connection.timing_outcome = "SAFE")],
+  [
+    "inconsistent verification flag",
+    (d) => (d.connection.verification_required = true),
+  ],
+  [
+    "null timing on resolved journey",
+    (d) => (d.connection.ready_estimated_at = null),
+  ],
+  ["absent nullable time", (d) => delete d.data_quality.bulletin_observed_at],
+  ["wrong freshness type", (d) => (d.data_quality.incoming_fresh = "true")],
+  ["invalid disruption", (d) => (d.disruptions.incoming = null)],
+  ["unknown object in alert list", (d) => (d.disruptions.onward.kinds = [{}])],
+  ["null alternative", (d) => (d.recovery.recommended = [null])],
+  ["bad paired history", (d) => (d.historical.paired.zero_margins = 22)],
+  ["negative visibility", (d) => (d.weather.visibility_metres = -1)],
+  ["malformed weather object", (d) => (d.weather.fog_indication = {})],
+  ["malformed advisory", (d) => (d.historical.advisory = {})],
+])
+  test("rejects " + label, async (t) => {
+    await assert.rejects(
+      checked(t, "diverted-alternative", change),
+      /Incomplete or mismatched assessment/,
+    );
+  });
+
+// Render the production components through Vite's JSX transform without a browser or a port.
+test("passenger presentation", async (t) => {
+  const { createServer } = await import("vite");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const server = await createServer({
+    configFile: false,
+    root: fileURLToPath(new URL("../", import.meta.url)),
+    oxc: { jsx: { runtime: "automatic" } },
+    server: { middlewareMode: true, hmr: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
+  t.after(() => server.close());
+  const { AssessmentReport } = await server.ssrLoadModule(
+    "/src/fog/Results.tsx",
+  );
+  const render = async (t, id, change = () => {}) =>
+    renderToStaticMarkup(
+      createElement(AssessmentReport, {
+        id,
+        data: await checked(t, id, change),
+      }),
+    );
+  for (const id of ["partial-cancellation", "stale-live"])
+    await t.test(id + " prioritizes verification", async (t) => {
+      const html = await render(t, id);
+      assert.match(html, /<h2>Verification required<\/h2>.*Timing risk: Low/s);
+      assert.doesNotMatch(html, /Low risk|You have time to change/);
+    });
+  await t.test("additional null summary is ignored", async (t) => {
+    const html = await render(
+      t,
+      "comfortable",
+      (d) => (d.disruptions.summary = null),
+    );
+    assert.match(html, /Incoming/);
+    assert.match(html, /Onward/);
+    assert.doesNotMatch(html, />Summary</);
+  });
+  await t.test("diversion needs verification", async (t) => {
+    const html = await render(t, "diverted-alternative");
+    assert.match(html, /Train 00303<\/b><strong>Verify first/);
+    assert.match(html, /Train 00404<\/b><strong>Recommended/);
+  });
+  await t.test("fog remains visible without a reading", async (t) => {
+    const html = await render(t, "severe-fog", (d) => {
+      d.weather.visibility_metres = null;
+      d.weather.visibility_category = "UNKNOWN";
+      d.weather.advisory = "Fog is forecast.";
+    });
+    assert.match(html, /Fog indicated.*Visibility unavailable/s);
+    assert.doesNotMatch(html, /Forecast unavailable/);
+  });
+  await t.test("zero visibility is a measurement", async (t) => {
+    assert.match(
+      await render(t, "severe-fog", (d) => (d.weather.visibility_metres = 0)),
+      />0 m visibility</,
+    );
+  });
+  await t.test("unavailable forecast", async (t) => {
+    assert.match(
+      await render(t, "weather-unavailable"),
+      /Forecast unavailable/,
+    );
+  });
 });
