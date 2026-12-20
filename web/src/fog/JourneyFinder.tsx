@@ -1,7 +1,8 @@
 import ConnectionPanel from "./ConnectionPanel";
 import "./autoRoutes.css";
 import "./ranking.css";
-import { useState } from "react";
+import StationPicker, { type Directory } from "./StationPicker";
+import { useState, useEffect, useMemo } from "react";
 import {
   ArrowRight,
   TrainFront,
@@ -188,7 +189,54 @@ function Ticket({ trip: t, names, read }: Props & { trip: Trip }) {
     </article>
   );
 }
-export default function JourneyFinder({ names, read }: Props) {
+const recentKey = "fogbridge.recent.v1";
+function pastCodes(): string[] {
+  try {
+    const data = JSON.parse(localStorage.getItem(recentKey) || "[]");
+    return Array.isArray(data)
+      ? data
+          .filter((k) => typeof k === "string" && codePattern.test(k))
+          .slice(0, 6)
+      : [];
+  } catch {
+    return [];
+  }
+}
+export default function JourneyFinder({ names: known, read }: Props) {
+  const [stations, index] = useState<Directory>({});
+  const [offline, failed] = useState(false);
+  const [recent, remember] = useState(pastCodes);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch("/fog-stations.json", { signal: ctrl.signal })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d.stations) throw Error();
+        index(d.stations);
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) failed(true);
+      });
+    return () => ctrl.abort();
+  }, []);
+  const names = useMemo(
+    () => ({
+      ...Object.fromEntries(
+        Object.entries(stations).map(([k, v]) => [k, v.name]),
+      ),
+      ...known,
+    }),
+    [stations, known],
+  );
+  function store(keys: string[]) {
+    remember(keys);
+    try {
+      localStorage.setItem(recentKey, JSON.stringify(keys));
+    } catch {
+      /* Session only */
+    }
+  }
+
   const [rank, setRank] = useState("recommended");
   const [auto, setAuto] = useState(true);
   const [via, setVia] = useState("");
@@ -215,11 +263,18 @@ export default function JourneyFinder({ names, read }: Props) {
     setError("");
   }
   function resolve(v: string) {
-    return (
-      Object.keys(names).find(
-        (k) => names[k]?.toLowerCase() === v.trim().toLowerCase(),
-      ) || v.trim().toUpperCase()
+    const text = v.trim().toUpperCase();
+    if (
+      Object.hasOwn(stations, text) ||
+      (!Object.keys(stations).length &&
+        codePattern.test(text) &&
+        text.length <= 5)
+    )
+      return text;
+    const matches = Object.keys(names).filter(
+      (k) => names[k] && names[k].toUpperCase() === text,
     );
+    return matches.length === 1 ? matches[0]! : "";
   }
   async function search(mode = rank) {
     const [source, transfer, target] = [
@@ -254,6 +309,14 @@ export default function JourneyFinder({ names, read }: Props) {
       )
         throw Error();
       setVia("");
+      if (data.options.length)
+        store([...new Set([...codes, ...recent])].slice(0, 6));
+      setFields({
+        ...fields,
+        source,
+        target,
+        transfer: auto ? fields.transfer : transfer,
+      });
       setResult(data);
       setSort("default");
     } catch {
@@ -265,7 +328,7 @@ export default function JourneyFinder({ names, read }: Props) {
     }
   }
   const all = result?.options ?? [];
-  const stations = [...new Set(all.map((t) => t.incoming.destination))];
+  const viaStations = [...new Set(all.map((t) => t.incoming.destination))];
   const options = all.filter((t) => !via || t.incoming.destination === via);
   if (sort === "fast") options.sort((a, b) => duration(a) - duration(b));
   if (sort === "early")
@@ -307,36 +370,49 @@ export default function JourneyFinder({ names, read }: Props) {
               : "Enter the station where you want to change."}
           </span>
         </div>
+        <div className="sp-tools">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setFields({
+                ...fields,
+                source: fields.target,
+                target: fields.source,
+              });
+              setResult(undefined);
+              setError("");
+            }}
+          >
+            <ArrowLeftRight size={16} />
+            Swap stations
+          </button>
+          {recent.length > 0 && (
+            <button type="button" onClick={() => store([])}>
+              Clear recent stations
+            </button>
+          )}
+          {offline ? (
+            <span>Directory unavailable. Use station codes.</span>
+          ) : null}
+        </div>
         <fieldset
           disabled={busy}
           className={auto ? "jf-fields ar-auto" : "jf-fields"}
         >
           {(["source", "transfer", "target"] as const).map((key, i) =>
             auto && key === "transfer" ? null : (
-              <label key={key}>
-                <span>
-                  {i === 1 ? <Route size={16} /> : <MapPin size={16} />}
-                  {["From", "Change at", "To"][i]}
-                </span>
-                <input
-                  list="jf-stations"
-                  required
-                  value={fields[key]}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) => update(key, e.target.value)}
-                  placeholder="Station or code"
-                />
-                <small>{names[resolve(fields[key])] || "Station code"}</small>
-              </label>
+              <StationPicker
+                key={key}
+                stations={stations}
+                recent={recent}
+                label={["From", "Change at", "To"][i]!}
+                names={names}
+                value={fields[key]}
+                change={(v) => update(key, v)}
+              />
             ),
           )}
-          <datalist id="jf-stations">
-            {Object.entries(names).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </datalist>
           <label>
             <span>
               <CalendarDays size={16} />
@@ -374,6 +450,12 @@ export default function JourneyFinder({ names, read }: Props) {
         </fieldset>
         {error && <div role="alert">{error}</div>}
       </form>
+      <small className="sp-credit">
+        Station names adapted from{" "}
+        <a href="https://bharatlas.com/view/ir_stations">bharatlas</a> (CRIS, PM
+        GatiShakti, Wikidata) ·{" "}
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+      </small>
       <div className="jf-note">
         Past schedules only · All times in IST · Delays and seat availability
         aren’t included
@@ -449,12 +531,12 @@ export default function JourneyFinder({ names, read }: Props) {
               </select>
             )}
           </div>
-          {result.automatic && stations.length > 1 && (
+          {result.automatic && viaStations.length > 1 && (
             <div className="ar-filters">
               <button aria-pressed={!via} onClick={() => setVia("")}>
                 All stations
               </button>
-              {stations.map((code) => (
+              {viaStations.map((code) => (
                 <button
                   key={code}
                   aria-pressed={code === via}
