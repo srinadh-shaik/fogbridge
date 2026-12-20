@@ -10,13 +10,14 @@ import {
   SlidersHorizontal,
   ArrowRight,
 } from "lucide-react";
-import type { Trip, Leg, Props } from "./JourneyFinder";
+import ConnectionRisk from "./ConnectionRisk";
+import type { Trip, Props } from "./JourneyFinder";
+import WeatherAdvisory from "./WeatherAdvisory";
 import "./connectionPanel.css";
 
 const minute = 60000;
 const ist = (ms: number) => new Date(ms + 330 * minute).toISOString();
 const clock = (ms: number) => ist(ms).slice(11, 16);
-const day = (ms: number) => ist(ms).slice(0, 10);
 const dateLabel = (ms: number) =>
   new Date(ms).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -24,83 +25,6 @@ const dateLabel = (ms: number) =>
     timeZone: "Asia/Kolkata",
   });
 
-function LaterTrains({
-  trip,
-  ready,
-  read,
-  names,
-}: Props & { trip: Trip; ready: number }) {
-  const [options, setOptions] = useState<Leg[]>();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
-  const { source, destination } = trip.onward;
-  const date = day(ready);
-  async function search() {
-    setLoading(true);
-    setError(false);
-    try {
-      const data = (await read({
-        discover: "1",
-        source,
-        target: destination,
-        date,
-      })) as { options: Leg[] };
-      const list = data.options.filter(
-        (l) =>
-          l.source === source &&
-          l.destination === destination &&
-          Date.parse(l.scheduled_departure) >
-            Math.max(ready, Date.parse(trip.onward.scheduled_departure)) &&
-          l.train_number !== trip.incoming.train_number,
-      );
-      setOptions(
-        list
-          .sort(
-            (a, b) =>
-              Date.parse(a.scheduled_arrival) - Date.parse(b.scheduled_arrival),
-          )
-          .slice(0, 3),
-      );
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }
-  return (
-    <div className="cp-later">
-      <button disabled={loading} onClick={search}>
-        {loading
-          ? "Checking schedules…"
-          : error
-            ? "Try again"
-            : "Find later trains"}
-        <ArrowRight size={16} />
-      </button>
-      <span>
-        From {names[source] || source} to {names[destination] || destination} ·{" "}
-        {dateLabel(ready)} only
-      </span>
-      <div role="status">
-        {error
-          ? "Couldn’t load past schedules."
-          : options?.length === 0
-            ? "No later trains found in the records for this day."
-            : options?.map((l) => (
-                <div
-                  className="cp-option"
-                  key={l.train_number + l.scheduled_departure}
-                >
-                  <b>Train {l.train_number}</b>{" "}
-                  {clock(Date.parse(l.scheduled_departure))} →{" "}
-                  {clock(Date.parse(l.scheduled_arrival))} · arrives{" "}
-                  {dateLabel(Date.parse(l.scheduled_arrival))}
-                </div>
-              ))}
-      </div>
-    </div>
-  );
-}
 type Estimate = {
   predicted_delay_min: number;
   sample_size: number;
@@ -340,15 +264,19 @@ export default function ConnectionPanel({
           )}
         </div>
       </div>
-      {delay !== undefined && left <= 15 && (
-        <LaterTrains
-          key={ready}
-          trip={trip}
-          names={names}
-          read={read}
-          ready={ready}
-        />
-      )}
+      <ConnectionRisk
+        trip={trip}
+        read={read}
+        names={names}
+        left={delay === undefined ? undefined : left}
+        ready={ready}
+      />
+      <WeatherAdvisory
+        station={leg.destination}
+        name={station}
+        at={leg.scheduled_arrival}
+        read={read}
+      />
       <p className="cp-note">
         {history ? "Experimental estimate" : "Manual simulation"} · Assumes
         train {trip.onward.train_number} leaves on time. Past schedules only.

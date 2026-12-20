@@ -26,14 +26,15 @@ def build(con, path):
             UNION SELECT station_code FROM departures
         )
         SELECT c.station_code, s.sttnname, s.label, s.district, s.state,
-               s.city, s.match_confidence, s.code
+               s.city, s.match_confidence, s.code,
+               TRY_CAST(s.ycoord AS DOUBLE), TRY_CAST(s.xcoord AS DOUBLE)
         FROM codes c LEFT JOIN read_parquet(?) s
           ON c.station_code = upper(trim(s.stn_code))
         WHERE c.station_code IS NOT NULL
         ORDER BY c.station_code
     """, [str(path)]).fetchall()
     stations = {}
-    for code, primary, label, district, state, city, confidence, secondary in rows:
+    for code, primary, label, district, state, city, confidence, secondary, lat, lon in rows:
         if code in stations:
             raise ValueError(f"Duplicate station code {code}")
         name = clean(primary)
@@ -45,7 +46,15 @@ def build(con, path):
             ):
                 name = re.sub(r"\s+railway station$", "", alias, flags=re.I).strip()
                 method = "label" if name else "code"
+        geo = None
+        if (
+            lat is not None and lon is not None
+            and 6 <= lat <= 38 and 68 <= lon <= 98
+            and str(confidence).lower() in {"medium", "high"}
+        ):
+            geo = {"lat": round(lat, 6), "lon": round(lon, 6)}
         stations[code] = {
+            "weather_location": geo,
             "name": name, "district": clean(district), "state": clean(state),
             "city": clean(city), "method": method,
         }
@@ -69,6 +78,7 @@ def main():
         print(method, sum(s["method"] == method for s in stations.values()))
     for code in ("BZA", "OGL", "MAS", "AWY", "ERS"):
         print(code, stations.get(code))
+    print("Weather locations", sum(bool(v["weather_location"]) for v in stations.values()))
     print("Saved", out)
 
 

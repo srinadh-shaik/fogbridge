@@ -78,6 +78,16 @@ def directory():
 
 
 def query(params):
+    if "connection_evidence" in params:
+        from connection_evidence import connection_evidence
+
+        return connection_evidence(con, TRAINING_CUTOFF, params)
+
+    if "weather" in params:
+        from station_weather import station_weather
+
+        return station_weather(params)
+
     # Automatic historical connection discovery
     if "auto_connections" in params:
         from auto_connections import automatic_connections

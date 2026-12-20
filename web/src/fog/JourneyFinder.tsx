@@ -1,3 +1,4 @@
+import { JourneyWeather } from "./WeatherAdvisory";
 import ConnectionPanel from "./ConnectionPanel";
 import "./autoRoutes.css";
 import "./ranking.css";
@@ -119,11 +120,11 @@ const modes = [
   ["early", "Earliest arrival", "First to reach your destination."],
   ["spare", "Most spare time", "Largest scheduled buffer after walking."],
 ] as const;
-function Ticket({ trip: t, names, read }: Props & { trip: Trip }) {
+function Ticket({ trip: t, names, read, choices }: Props & { trip: Trip; choices: Trip[] }) {
   const [open, toggle] = useState(false);
   const left = t.remaining_margin_minutes;
   return (
-    <article className="jf-ticket">
+    <article className="jf-ticket" tabIndex={-1} id={"wx-trip-"+choices.indexOf(t)}>
       <div className="jf-main">
         <div className="jf-meta">
           <Clock3 size={16} />
@@ -139,6 +140,7 @@ function Ticket({ trip: t, names, read }: Props & { trip: Trip }) {
           </div>
           <LegView leg={t.onward} names={names} />
         </div>
+        <JourneyWeather trip={t} names={names} read={read} choices={choices} />
         {t.history_runs !== undefined && (
           <details className="jr-proof">
             <summary>
@@ -560,6 +562,7 @@ export default function JourneyFinder({ names: known, read }: Props) {
           {options.map((t) => (
             <Ticket
               key={JSON.stringify(t)}
+              choices={options}
               trip={t}
               names={names}
               read={read}
