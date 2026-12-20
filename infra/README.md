@@ -12,6 +12,8 @@ invocation rights. See the [dev execution policy review](gateway-policy.md)
 for proposed permissions, limitations and deployment prerequisites.
 The separate [developer preparation proposal](developer-deployment-policy.md)
 covers artifact reads and change-set preparation only. AWS use remains blocked.
+See [local release packaging](release-packaging.md) for the deterministic ZIP,
+packaged SAM JSON, manifest, independent offline checks and publisher handoff.
 
 | Route | Behavior |
 | --- | --- |
